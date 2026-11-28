@@ -14,6 +14,7 @@ import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import CreatePoll from './pages/CreatePoll'
 import AvailablePolls from './pages/AvailablePolls'
+import PublicPoll from './pages/PublicPoll'
 
 import './App.css'
 
@@ -106,6 +107,12 @@ function AppContent() {
                 <AvailablePolls token={token} />
               </ProtectedRoute>
             }
+          />
+
+          {/* Public poll page - No login required */}
+          <Route
+            path="/public-poll/:id"
+            element={<PublicPoll />}
           />
 
           <Route

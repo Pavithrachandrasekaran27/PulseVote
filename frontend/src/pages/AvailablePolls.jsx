@@ -37,13 +37,9 @@ export default function AvailablePolls({ token }) {
       'ws://localhost:8080/ws/polls/all'
     )
 
-    socket.onmessage = () => {
-      loadPolls()
-    }
+    socket.onmessage = () => loadPolls()
 
-    return () => {
-      socket.close()
-    }
+    return () => socket.close()
   }, [])
 
   // Listen for votes on existing polls
@@ -60,16 +56,12 @@ export default function AvailablePolls({ token }) {
         `ws://localhost:8080/ws/polls/${id}`
       )
 
-      socket.onmessage = () => {
-        loadPolls()
-      }
+      socket.onmessage = () => loadPolls()
 
       return socket
     })
 
-    return () => {
-      sockets.forEach(socket => socket.close())
-    }
+    return () => sockets.forEach(socket => socket.close())
   }, [pollIds])
 
   const vote = async (pollId, optionId) => {
@@ -102,6 +94,18 @@ export default function AvailablePolls({ token }) {
     }
   }
 
+  const sharePoll = async pollId => {
+    const shareLink =
+      `${window.location.origin}/public-poll/${pollId}`
+
+    try {
+      await navigator.clipboard.writeText(shareLink)
+      setMessage('Poll link copied successfully!')
+    } catch {
+      setMessage(`Copy this link: ${shareLink}`)
+    }
+  }
+
   return (
     <div className="poll-box">
       <h2>Available Polls</h2>
@@ -125,6 +129,13 @@ export default function AvailablePolls({ token }) {
         return (
           <div className="poll-item" key={pollId || index}>
             <h3>{poll.question}</h3>
+
+            <button
+              disabled={!pollId}
+              onClick={() => sharePoll(pollId)}
+            >
+              Share Poll
+            </button>
 
             {poll.options?.map((option, optionIndex) => {
               const votes = Number(option.votes) || 0
