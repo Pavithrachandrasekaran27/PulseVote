@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { API_URL } from '../config'
+import { API_URL, WS_URL } from '../config'
 
 export default function PublicPoll() {
   const { id } = useParams()
@@ -30,9 +30,7 @@ export default function PublicPoll() {
   useEffect(() => {
     loadPoll()
 
-    const socket = new WebSocket(
-      `ws://localhost:8080/ws/polls/${id}`
-    )
+    const socket = new WebSocket(`${WS_URL}/ws/polls/${id}`)
 
     socket.onmessage = () => loadPoll()
 
