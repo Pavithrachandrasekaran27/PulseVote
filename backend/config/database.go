@@ -1,3 +1,4 @@
+
 package config
 
 import (
@@ -12,10 +13,7 @@ import (
 )
 
 func ConnectDB() (*mongo.Database, error) {
-	err := godotenv.Load()
-	if err != nil {
-		return nil, err
-	}
+	_ = godotenv.Load()
 
 	mongoURL := os.Getenv("MONGO_URI")
 	if mongoURL == "" {
