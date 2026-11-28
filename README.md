@@ -1,46 +1,48 @@
-# PulseVote – Real-Time Polling Application
+PulseVote – Real-Time Polling Application
 
-A full-stack real-time polling platform built with **React, Go (Gin), MongoDB, and Redis**. PulseVote enables users to create polls, participate in voting, and view live results without refreshing the page.
+PulseVote is a real-time polling application that allows users to create polls, share them with others, and collect votes. Users can view poll results as they update live without refreshing the page.
 
-## 🚀 Features
+Live Application
 
-- **User Authentication:** User registration and login.
-- **Create Polls:** Create polls with a question and multiple options.
-- **Live Voting:** Allow users to vote on available polls.
-- **Real-Time Results:** Automatically synchronize voting results without page refresh.
-- **Live Poll Updates:** Newly created polls appear automatically for connected users.
-- **Data Persistence:** Store user accounts, polls, and voting results in MongoDB.
-- **Redis Pub/Sub:** Handle real-time event notifications.
-- **WebSocket Communication:** Deliver live updates to connected clients.
+- Frontend: https://pulsevote-frontend.onrender.com
+- Backend API: https://pulsevote-backend-djo7.onrender.com
+- GitHub Repository: https://github.com/Pavithrachandrasekaran27/PulseVote
 
-## 🛠️ Technologies Used
+Technologies Used
 
-### Frontend
+Frontend
+
 - React.js
-- JavaScript
-- HTML5
-- CSS3
 - Vite
+- JavaScript
+- HTML and CSS
+- WebSocket
 
-### Backend
-- Go (Golang)
+Backend
+
+- Go
 - Gin Framework
-- REST API
-- WebSockets
+- JWT Authentication
+- WebSocket
 
-### Database and Real-Time Communication
-- MongoDB
-- Redis
-- Redis Pub/Sub
+Database and Real-Time Communication
 
-### Tools
-- Visual Studio Code
-- Git
-- GitHub
+- MongoDB – Stores application data, users, polls, and votes.
+- Redis – Supports real-time communication and poll updates.
 
-## 📁 Project Structure
+Features
 
-```text
+- User registration and login.
+- JWT-based authentication.
+- Create polls with multiple options.
+- View available polls.
+- Share polls using a public link.
+- Allow users to vote through the public poll page.
+- Display poll results.
+- Receive live poll updates without refreshing the page.
+
+Project Structure
+
 PulseVote/
 │
 ├── backend/
@@ -51,29 +53,26 @@ PulseVote/
 │   ├── routes/
 │   ├── main.go
 │   ├── go.mod
-│   └── go.sum
+│   └── .env
 │
 ├── frontend/
 │   ├── public/
 │   ├── src/
+│   │   ├── components/
 │   │   ├── pages/
-│   │   ├── assets/
-│   │   ├── App.jsx
-│   │   ├── App.css
-│   │   ├── index.css
 │   │   └── config.js
 │   ├── package.json
-│   └── vite.config.js
+│   └── .env
 │
-├── .gitignore
 └── README.md
-```
 
-## ⚙️ Installation and Setup
+Note: This is a representative structure. Keep the folder names aligned with the actual files in your repository.
 
-### Prerequisites
+Installation and Setup
 
-Install the following before running the project:
+Prerequisites
+
+Install the following:
 
 - Go
 - Node.js and npm
@@ -81,92 +80,72 @@ Install the following before running the project:
 - Redis
 - Git
 
-### 1. Clone the Repository
+1. Clone the Repository
 
-```bash
 git clone https://github.com/Pavithrachandrasekaran27/PulseVote.git
 cd PulseVote
-```
 
-### 2. Backend Setup
+2. Backend Setup
 
 Open a terminal:
 
-```bash
 cd backend
 go mod download
-```
 
-Configure the MongoDB connection, Redis connection, and required application secrets using the environment variables expected by the backend configuration.
+Create a ".env" file inside the backend folder and configure:
+
+PORT=8080
+JWT_SECRET=your_secret_key
+MONGO_URI=your_mongodb_connection_string
+REDIS_URL=your_redis_connection_string
+
+Replace the placeholder values with your own configuration. Do not upload secret values to GitHub.
 
 Start the backend:
 
-```bash
 go run main.go
-```
 
-Backend runs at:
-
-```text
-http://localhost:8080
-```
-
-### 3. Frontend Setup
+3. Frontend Setup
 
 Open another terminal:
 
-```bash
 cd frontend
 npm install
 npm run dev
-```
 
-Frontend runs at:
+Open the local frontend URL displayed in the terminal, usually:
 
-```text
 http://localhost:5173
-```
 
-## 🔄 Real-Time Architecture
+Real-Time Functionality
 
-PulseVote uses Redis Pub/Sub and WebSockets to provide real-time updates.
+PulseVote uses WebSocket connections to receive live poll updates.
 
-1. A user creates a poll.
-2. Poll information is stored in MongoDB.
-3. The backend publishes a poll creation event through Redis.
-4. Connected clients receive the event through WebSockets.
-5. The frontend refreshes the poll list automatically.
+When a user votes, the backend processes the vote and updates the poll results. Redis supports the real-time update mechanism, and connected clients receive updates through WebSocket without manually refreshing the page.
 
-For voting:
+Application Workflow
 
-1. A user selects an option and submits a vote.
-2. The backend updates the vote count in MongoDB.
-3. Redis publishes a voting update.
-4. WebSocket connections notify the connected clients.
-5. The frontend displays the updated results without requiring a manual refresh.
+1. A user registers or logs in.
+2. The authenticated user creates a poll.
+3. The application generates a shareable public poll link.
+4. Other users open the link and submit their votes.
+5. Poll results are updated and displayed in real time.
 
-## 🗄️ Database
+Deployment
 
-MongoDB stores:
+The application is deployed using Render.
 
-- User information
-- Poll questions
-- Poll options
-- Voting counts
-- Poll creator information
+- Frontend: https://pulsevote-frontend.onrender.com
+- Backend: https://pulsevote-backend-djo7.onrender.com
 
-Redis is used for real-time event communication through Pub/Sub.
+The backend connects to MongoDB and Redis using environment variables configured in the deployment settings.
 
-## 🎯 Project Objective
+Future Improvements
 
-The main objective of PulseVote is to provide a simple and responsive real-time polling experience using modern full-stack technologies. The application demonstrates frontend development, backend API integration, database management, authentication, and real-time communication.
-
-## 👩‍💻 Developer
-
-**Pavithra Chandrasekaran**
-
-GitHub: [Pavithrachandrasekaran27](https://github.com/Pavithrachandrasekaran27)
+- Additional poll management features.
+- Enhanced poll analytics.
+- Improved user interface and accessibility.
 
 ---
 
-*Developed as part of the GUVI Developer Internship Assignment.*
+Developed as part of the GUVI internship assignment.
