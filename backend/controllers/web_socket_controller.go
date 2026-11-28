@@ -1,0 +1,81 @@
+
+package controllers
+
+import (
+	"context"
+	"log"
+	"net/http"
+
+	"pulsevote/config"
+
+	"github.com/gin-gonic/gin"
+	"github.com/gorilla/websocket"
+)
+
+var upgrader = websocket.Upgrader{
+	CheckOrigin: func(r *http.Request) bool {
+		return true
+	},
+}
+
+func WebSocket(c *gin.Context) {
+    log.Println("WebSocket request received:", c.Param("id"))
+	pollID := c.Param("id")
+	channel := "poll:" + pollID
+
+	if pollID == "all" {
+		channel = "polls"
+	}
+
+	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
+	if err != nil {
+		log.Println("WebSocket upgrade error:", err)
+		return
+	}
+	defer conn.Close()
+
+	pubsub := config.RedisClient.Subscribe(
+		context.Background(), channel,
+	)
+	defer pubsub.Close()
+
+	_, err = pubsub.Receive(context.Background())
+	if err != nil {
+		log.Println("Redis subscription error:", err)
+		return
+	}
+
+	log.Println("WebSocket connected to Redis channel:", channel)
+
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		for {
+			if _, _, err := conn.ReadMessage(); err != nil {
+				return
+			}
+		}
+	}()
+
+	for {
+		select {
+		case msg, ok := <-pubsub.Channel():
+			if !ok {
+				return
+			}
+
+			if err := conn.WriteMessage(
+				websocket.TextMessage,
+				[]byte(msg.Payload),
+			); err != nil {
+				log.Println("WebSocket write error:", err)
+				return
+			}
+
+		case <-done:
+			return
+		}
+	}
+}
