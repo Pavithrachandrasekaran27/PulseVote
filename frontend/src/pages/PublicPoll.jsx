@@ -1,46 +1,70 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { API_URL, WS_URL } from '../config'
 
 export default function PublicPoll() {
   const { id } = useParams()
-  const [poll, setPoll] = useState(null)
-  const [message, setMessage] = useState('')
-  const [loading, setLoading] = useState(true)
 
-  const loadPoll = async () => {
+  const [poll, setPoll] = useState(null)
+  const [selectedOption, setSelectedOption] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [voting, setVoting] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+
+  const loadPoll = useCallback(async () => {
     try {
-      const response = await fetch(`${API_URL}/api/polls/${id}`)
+      setError('')
+
+      const response = await fetch(
+        `${API_URL}/api/polls/${id}`
+      )
+
       const data = await response.json()
 
       if (!response.ok) {
-        setMessage(data.error || 'Poll not found')
-        return
+        throw new Error(data.error || 'Unable to load poll')
       }
 
       setPoll(data)
-    } catch {
-      setMessage('Unable to connect to server')
+    } catch (err) {
+      setError(err.message || 'Something went wrong')
     } finally {
       setLoading(false)
     }
-  }
+  }, [id])
 
   useEffect(() => {
     loadPoll()
+  }, [loadPoll])
 
-    const socket = new WebSocket(`${WS_URL}/ws/polls/${id}`)
+  useEffect(() => {
+    const socket = new WebSocket(
+      `${WS_URL}/ws/polls/${id}`
+    )
 
-    socket.onmessage = () => loadPoll()
+    socket.onmessage = () => {
+      loadPoll()
+    }
+
+    socket.onerror = () => {
+      console.log('WebSocket connection error')
+    }
 
     return () => socket.close()
-  }, [id])
+  }, [id, loadPoll])
 
-  const vote = async optionId => {
-    setMessage('')
+  const handleVote = async () => {
+    if (!selectedOption) {
+      setMessage('Please select an option.')
+      return
+    }
 
     try {
+      setVoting(true)
+      setMessage('')
+
       const response = await fetch(
         `${API_URL}/api/polls/${id}/vote`,
         {
@@ -48,69 +72,73 @@ export default function PublicPoll() {
           headers: {
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({ optionId })
+          body: JSON.stringify({
+            optionId: selectedOption
+          })
         }
       )
 
       const data = await response.json()
 
       if (!response.ok) {
-        setMessage(data.error || 'Voting failed')
-        return
+        throw new Error(data.error || 'Unable to submit vote')
       }
 
-      setMessage('Vote recorded successfully!')
-      loadPoll()
-    } catch {
-      setMessage('Unable to submit vote')
+      setMessage('Your vote has been submitted successfully!')
+      setSelectedOption('')
+
+      await loadPoll()
+    } catch (err) {
+      setMessage(err.message || 'Failed to submit vote')
+    } finally {
+      setVoting(false)
     }
   }
 
-  if (loading) return <p>Loading poll...</p>
-
-  if (!poll) {
-    return <div className="poll-box">{message || 'Poll not found'}</div>
+  if (loading) {
+    return <h2>Loading poll...</h2>
   }
 
-  const totalVotes = poll.options?.reduce(
-    (total, option) => total + (Number(option.votes) || 0),
-    0
-  ) || 0
+  if (error || !poll) {
+    return (
+      <div className="public-poll">
+        <h2>Poll Not Found</h2>
+        <p>{error || 'This poll is unavailable.'}</p>
+      </div>
+    )
+  }
 
   return (
-    <div className="poll-box">
+    <div className="public-poll">
       <h2>{poll.question}</h2>
 
-      {message && <p className="message">{message}</p>}
+      <p>Select an option and submit your vote.</p>
 
-      {poll.options?.map(option => {
-        const votes = Number(option.votes) || 0
-        const percentage = totalVotes > 0
-          ? (votes / totalVotes) * 100
-          : 0
+      <div className="poll-options">
+        {poll.options?.map((option) => (
+          <label key={option.id} className="poll-option">
+            <input
+              type="radio"
+              name="poll-option"
+              value={option.id}
+              checked={selectedOption === option.id}
+              onChange={() => setSelectedOption(option.id)}
+            />
 
-        return (
-          <div className="poll-option" key={option.id}>
-            <div className="option-details">
-              <strong>{option.text}</strong>
-              <span>
-                {percentage.toFixed(0)}% ({votes} votes)
-              </span>
-            </div>
+            <span>{option.text}</span>
+            <span>{option.votes} votes</span>
+          </label>
+        ))}
+      </div>
 
-            <div className="progress-track">
-              <div
-                className="progress-fill"
-                style={{ width: `${percentage}%` }}
-              />
-            </div>
+      <button
+        onClick={handleVote}
+        disabled={voting || !selectedOption}
+      >
+        {voting ? 'Submitting...' : 'Submit Vote'}
+      </button>
 
-            <button onClick={() => vote(option.id)}>
-              Vote
-            </button>
-          </div>
-        )
-      })}
+      {message && <p role="status">{message}</p>}
     </div>
   )
 }

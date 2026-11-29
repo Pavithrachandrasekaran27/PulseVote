@@ -109,7 +109,6 @@ function AppContent() {
             }
           />
 
-          {/* Public poll page - No login required */}
           <Route
             path="/public-poll/:id"
             element={<PublicPoll />}
