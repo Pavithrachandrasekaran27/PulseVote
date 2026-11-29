@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { API_URL } from '../config'
+import { API_URL, WS_URL } from '../config'
 
 export default function AvailablePolls({ token }) {
   const [polls, setPolls] = useState([])
@@ -34,7 +34,7 @@ export default function AvailablePolls({ token }) {
   // Listen for newly created polls
   useEffect(() => {
     const socket = new WebSocket(
-      'ws://localhost:8080/ws/polls/all'
+      `${WS_URL}/ws/polls/all`
     )
 
     socket.onmessage = () => loadPolls()
@@ -53,7 +53,7 @@ export default function AvailablePolls({ token }) {
 
     const sockets = pollIds.split(',').map(id => {
       const socket = new WebSocket(
-        `ws://localhost:8080/ws/polls/${id}`
+        `${WS_URL}/ws/polls/${id}`
       )
 
       socket.onmessage = () => loadPolls()

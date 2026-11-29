@@ -14,12 +14,16 @@ import (
 
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
-		return true
+		origin := r.Header.Get("Origin")
+
+		return origin == "http://localhost:5173" ||
+			origin == "https://pulsevote-frontend.onrender.com"
 	},
 }
 
 func WebSocket(c *gin.Context) {
-    log.Println("WebSocket request received:", c.Param("id"))
+	log.Println("WebSocket request received:", c.Param("id"))
+
 	pollID := c.Param("id")
 	channel := "poll:" + pollID
 

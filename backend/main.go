@@ -38,10 +38,17 @@ func main() {
 	}))
 
 	router.GET("/", func(c *gin.Context) {
+		redisStatus := "Connected"
+
+		if config.RedisClient == nil ||
+			config.RedisClient.Ping(c.Request.Context()).Err() != nil {
+			redisStatus = "Disconnected"
+		}
+
 		c.JSON(http.StatusOK, gin.H{
 			"message":  "PulseVote API is running!",
 			"database": db.Name(),
-			"redis":    "Connected",
+			"redis":    redisStatus,
 		})
 	})
 
@@ -52,7 +59,9 @@ func main() {
 		port = "8080"
 	}
 
+	log.Println("PulseVote server starting on port:", port)
+
 	if err := router.Run(":" + port); err != nil {
-		log.Fatal(err)
+		log.Fatal("Server startup failed:", err)
 	}
 }
