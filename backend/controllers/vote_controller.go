@@ -2,13 +2,15 @@
 package controllers
 
 import (
-	"context"
+	"log"
 	"net/http"
+	"strings"
+
+	"pulsevote/config"
 
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"pulsevote/config"
 )
 
 func Vote(db *mongo.Database) gin.HandlerFunc {
@@ -25,15 +27,26 @@ func Vote(db *mongo.Database) gin.HandlerFunc {
 			OptionID string `json:"optionId"`
 		}
 
-		if err := c.ShouldBindJSON(&input); err != nil || input.OptionID == "" {
+		if err := c.ShouldBindJSON(&input); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"error": "Invalid option",
 			})
 			return
 		}
 
+		input.OptionID = strings.TrimSpace(input.OptionID)
+
+		if input.OptionID == "" {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Option ID is required",
+			})
+			return
+		}
+
+		ctx := c.Request.Context()
+
 		result, err := db.Collection("polls").UpdateOne(
-			context.Background(),
+			ctx,
 			bson.M{
 				"_id":        pollID,
 				"options.id": input.OptionID,
@@ -45,18 +58,34 @@ func Vote(db *mongo.Database) gin.HandlerFunc {
 			},
 		)
 
-		if err != nil || result.MatchedCount == 0 {
+		if err != nil {
+			log.Printf("Vote update failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Failed to record vote",
+			})
+			return
+		}
+
+		if result.MatchedCount == 0 {
 			c.JSON(http.StatusNotFound, gin.H{
 				"error": "Poll or option not found",
 			})
 			return
 		}
 
-		config.RedisClient.Publish(
-			context.Background(),
-			"poll:"+pollID.Hex(),
-			"vote_updated",
-		)
+		if config.RedisClient != nil {
+			err := config.RedisClient.Publish(
+				ctx,
+				"poll:"+pollID.Hex(),
+				"vote_updated",
+			).Err()
+
+			if err != nil {
+				log.Printf("Redis vote notification failed: %v", err)
+			}
+		} else {
+			log.Println("Redis client is not initialized")
+		}
 
 		c.JSON(http.StatusOK, gin.H{
 			"message": "Vote recorded",

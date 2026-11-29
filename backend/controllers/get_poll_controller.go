@@ -2,7 +2,6 @@
 package controllers
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -12,19 +11,26 @@ import (
 
 func GetPolls(db *mongo.Database) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var polls []bson.M
+		ctx := c.Request.Context()
+
+		polls := make([]bson.M, 0)
 
 		cursor, err := db.Collection("polls").Find(
-			context.Background(), bson.M{},
+			ctx,
+			bson.M{},
 		)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch polls"})
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Failed to fetch polls",
+			})
 			return
 		}
-		defer cursor.Close(context.Background())
+		defer cursor.Close(ctx)
 
-		if err := cursor.All(context.Background(), &polls); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to read polls"})
+		if err := cursor.All(ctx, &polls); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Failed to read polls",
+			})
 			return
 		}
 
@@ -36,24 +42,30 @@ func GetPollByID(db *mongo.Database) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		pollID, err := bson.ObjectIDFromHex(c.Param("id"))
 		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid poll ID"})
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Invalid poll ID",
+			})
 			return
 		}
 
 		var poll bson.M
 
 		err = db.Collection("polls").FindOne(
-			context.Background(),
+			c.Request.Context(),
 			bson.M{"_id": pollID},
 		).Decode(&poll)
 
 		if err == mongo.ErrNoDocuments {
-			c.JSON(http.StatusNotFound, gin.H{"error": "Poll not found"})
+			c.JSON(http.StatusNotFound, gin.H{
+				"error": "Poll not found",
+			})
 			return
 		}
 
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch poll"})
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Failed to fetch poll",
+			})
 			return
 		}
 

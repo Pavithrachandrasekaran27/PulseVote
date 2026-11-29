@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -15,7 +16,8 @@ import (
 func ConnectDB() (*mongo.Database, error) {
 	_ = godotenv.Load()
 
-	mongoURL := os.Getenv("MONGO_URI")
+	mongoURL := strings.TrimSpace(os.Getenv("MONGO_URI"))
+
 	if mongoURL == "" {
 		return nil, fmt.Errorf("MongoDB URL is missing")
 	}
@@ -24,17 +26,18 @@ func ConnectDB() (*mongo.Database, error) {
 		options.Client().ApplyURI(mongoURL),
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("MongoDB connection failed: %w", err)
 	}
 
 	ctx, cancel := context.WithTimeout(
-		context.Background(), 10*time.Second,
+		context.Background(),
+		10*time.Second,
 	)
 	defer cancel()
 
-	err = client.Ping(ctx, nil)
-	if err != nil {
-		return nil, err
+	if err := client.Ping(ctx, nil); err != nil {
+		_ = client.Disconnect(context.Background())
+		return nil, fmt.Errorf("MongoDB ping failed: %w", err)
 	}
 
 	fmt.Println("MongoDB Connected Successfully!")

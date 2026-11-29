@@ -2,9 +2,10 @@
 package controllers
 
 import (
-	"context"
 	"net/http"
+	"net/mail"
 	"os"
+	"strings"
 	"time"
 
 	"pulsevote/models"
@@ -35,33 +36,61 @@ func Register(db *mongo.Database) gin.HandlerFunc {
 			return
 		}
 
+		input.Name = strings.TrimSpace(input.Name)
+		input.Email = strings.TrimSpace(input.Email)
+
 		if input.Name == "" || input.Email == "" || input.Password == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "All fields required"})
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "All fields required",
+			})
+			return
+		}
+
+		parsedEmail, err := mail.ParseAddress(input.Email)
+		if err != nil || parsedEmail.Address != input.Email {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Invalid email address",
+			})
+			return
+		}
+
+		if len(input.Password) < 8 || len([]byte(input.Password)) > 72 {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Password must be 8 to 72 bytes",
+			})
 			return
 		}
 
 		collection := db.Collection("users")
+		ctx := c.Request.Context()
 
-		err := collection.FindOne(
-			context.Background(),
+		err = collection.FindOne(
+			ctx,
 			map[string]interface{}{"email": input.Email},
 		).Err()
 
 		if err == nil {
-			c.JSON(http.StatusConflict, gin.H{"error": "Email already exists"})
+			c.JSON(http.StatusConflict, gin.H{
+				"error": "Email already exists",
+			})
 			return
 		}
 
 		if err != mongo.ErrNoDocuments {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Database error",
+			})
 			return
 		}
 
 		hashedPassword, err := bcrypt.GenerateFromPassword(
-			[]byte(input.Password), bcrypt.DefaultCost,
+			[]byte(input.Password),
+			bcrypt.DefaultCost,
 		)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Password encryption failed"})
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Password encryption failed",
+			})
 			return
 		}
 
@@ -72,9 +101,11 @@ func Register(db *mongo.Database) gin.HandlerFunc {
 			CreatedAt: time.Now(),
 		}
 
-		_, err = collection.InsertOne(context.Background(), user)
+		_, err = collection.InsertOne(ctx, user)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Registration failed"})
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Registration failed",
+			})
 			return
 		}
 
@@ -89,21 +120,58 @@ func Login(db *mongo.Database) gin.HandlerFunc {
 		var input LoginInput
 
 		if err := c.ShouldBindJSON(&input); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid data"})
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Invalid data",
+			})
+			return
+		}
+
+		input.Email = strings.TrimSpace(input.Email)
+
+		if input.Email == "" || input.Password == "" {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Email and password are required",
+			})
 			return
 		}
 
 		var user models.User
 
 		err := db.Collection("users").FindOne(
-			context.Background(),
+			c.Request.Context(),
 			map[string]interface{}{"email": input.Email},
 		).Decode(&user)
 
-		if err != nil || bcrypt.CompareHashAndPassword(
-			[]byte(user.Password), []byte(input.Password),
+		if err == mongo.ErrNoDocuments {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Invalid email or password",
+			})
+			return
+		}
+
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Database error",
+			})
+			return
+		}
+
+		if bcrypt.CompareHashAndPassword(
+			[]byte(user.Password),
+			[]byte(input.Password),
 		) != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid email or password"})
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Invalid email or password",
+			})
+			return
+		}
+
+		secret := os.Getenv("JWT_SECRET")
+
+		if secret == "" {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Server authentication configuration error",
+			})
 			return
 		}
 
@@ -112,9 +180,11 @@ func Login(db *mongo.Database) gin.HandlerFunc {
 			"exp":    time.Now().Add(24 * time.Hour).Unix(),
 		})
 
-		tokenString, err := token.SignedString([]byte(os.Getenv("JWT_SECRET")))
+		tokenString, err := token.SignedString([]byte(secret))
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Token generation failed"})
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Token generation failed",
+			})
 			return
 		}
 
