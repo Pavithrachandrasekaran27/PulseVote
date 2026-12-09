@@ -1,9 +1,8 @@
-
 # PulseVote – Real-Time Polling Application
 
-PulseVote is a real-time polling web application that allows users to create polls, share them with others, and vote on available options. Users can view poll results and receive live updates without manually refreshing the page.
+PulseVote is a real-time polling web application that allows users to create polls, share poll links, and participate in voting. The application displays updated vote counts and percentages automatically without requiring a page refresh.
 
-The application uses React, Go, MongoDB, Redis Pub/Sub, and WebSockets to provide a real-time polling experience.
+The project is developed using React, Go (Gin), MongoDB, Redis Pub/Sub, and WebSockets.
 
 ## Live Application
 
@@ -13,36 +12,35 @@ The application uses React, Go, MongoDB, Redis Pub/Sub, and WebSockets to provid
 
 ## Project Overview
 
-PulseVote provides a platform for creating and participating in online polls.
+PulseVote provides a simple platform for creating and participating in online polls.
 
-Users can register and log in, create polls with multiple options, browse available polls, share individual poll links, and submit votes.
+Users can register and log in, create polls with multiple options, view available polls, and share individual poll links.
 
-Each poll has a public sharing page that allows anyone with the link to view the poll and vote without logging in.
+Anyone with a shared poll link can view the poll and its results without logging in. Users must log in before submitting a vote.
 
-The application uses WebSockets and Redis Pub/Sub to deliver real-time notifications when polls are created or votes are submitted.
-
-MongoDB is used to store user and poll information.
+The application uses Redis Pub/Sub and WebSockets to deliver real-time voting updates without manually refreshing the page.
 
 ## Key Features
 
 - **User Registration:** Create an account using name, email, and password.
 - **User Login:** Authenticate using registered credentials.
-- **JWT Authentication:** Protect authenticated backend routes using JSON Web Tokens.
-- **Poll Creation:** Authenticated users can create polls with multiple options.
-- **Available Polls:** Browse polls available in the application.
-- **Poll Sharing:** Generate and copy a unique public link for each poll.
-- **Public Poll Access:** View individual polls without requiring login.
-- **Public Voting:** Submit votes through a shared poll link.
-- **Vote Percentage:** Display vote counts and percentage distribution for each option.
-- **Progress Bar:** Visualize voting results using progress bars.
-- **Real-Time Poll Updates:** Receive notifications when polls are created or votes are submitted.
-- **WebSocket Communication:** Update poll information without manually refreshing the page.
-- **Responsive Interface:** Access the application through a user-friendly web interface.
+- **JWT Authentication:** Protect authenticated backend routes.
+- **Poll Creation:** Logged-in users can create polls with multiple options.
+- **Available Polls:** View existing polls and their results.
+- **Poll Sharing:** Copy and share a unique public poll link.
+- **Public Poll Access:** View shared polls without logging in.
+- **Authenticated Voting:** Users must log in to submit a vote.
+- **Duplicate Vote Prevention:** Each registered user can vote only once per poll.
+- **Vote Count:** Display the number of votes for each option.
+- **Vote Percentage:** Display the percentage distribution of votes.
+- **Real-Time Results:** Update voting results without refreshing the page.
+- **Poll Management:** Only the poll creator can close or delete their poll.
+- **Input Validation:** Validate question length, option length, and number of options.
+- **Responsive Interface:** Simple and user-friendly interface.
 
 ## Technology Stack
 
 ### Frontend
-
 - React.js
 - Vite
 - JavaScript
@@ -52,7 +50,6 @@ MongoDB is used to store user and poll information.
 - WebSocket API
 
 ### Backend
-
 - Go (Golang)
 - Gin Web Framework
 - REST API
@@ -60,103 +57,120 @@ MongoDB is used to store user and poll information.
 - WebSocket
 
 ### Database and Real-Time Communication
-
 - MongoDB
 - Redis Pub/Sub
 
 ### Deployment
-
 - Render
 
 ## Application Architecture
 
-PulseVote follows a frontend-backend architecture.
+PulseVote follows a separate frontend and backend architecture.
 
-The React frontend communicates with the Go backend through REST APIs.
+- React provides the user interface.
+- Go with Gin handles API requests and application logic.
+- MongoDB stores user accounts, polls, and vote records.
+- Redis Pub/Sub distributes poll creation and voting notifications.
+- WebSockets deliver real-time notifications to connected clients.
 
-MongoDB stores user accounts and poll information.
-
-Redis Pub/Sub distributes poll-related events, while WebSockets deliver real-time notifications to connected frontend clients.
+The frontend communicates with the backend through REST APIs and WebSocket connections.
 
 ## Application Workflow
 
 ### 1. User Registration and Login
 
-- Users register by providing their name, email, and password.
-- Passwords are hashed using bcrypt before being stored.
-- During login, the submitted password is verified against the stored hash.
+- Users register with their name, email, and password.
+- Passwords are hashed using bcrypt before storage.
+- Users log in using their registered credentials.
 - A JWT token is generated after successful authentication.
-- The token is used to access protected routes.
+- The token is required for protected operations such as poll creation and voting.
 
 ### 2. Poll Creation
 
-- Authenticated users can create polls.
-- Each poll contains a question and multiple options.
-- The backend validates the poll details before storing the poll in MongoDB.
-- After successful creation, a notification is published through Redis.
+- Only authenticated users can create polls.
+- Each poll contains one question and multiple options.
+- The backend validates all poll inputs before saving them in MongoDB.
+- Each poll is associated with its creator.
+- A Redis notification is published after successful poll creation.
 
-### 3. Available Polls
+### 3. Poll Input Validation
 
-- Users can browse available polls after logging in.
+The application validates poll inputs on the backend before storing them.
+
+| Validation | Limit |
+|---|---|
+| Question length | Maximum 200 characters |
+| Option text length | Maximum 50 characters |
+| Minimum options | 2 |
+| Maximum options | 6 |
+| Question | Cannot be empty |
+| Option text | Cannot be empty |
+| Option IDs | Must be present and unique |
+
+### 4. Available Polls
+
+- Logged-in users can access the Available Polls page.
 - Each poll displays its question and available options.
-- Vote counts and percentage distributions are displayed.
-- WebSocket connections listen for newly created polls and voting updates.
+- Vote counts and percentages are displayed for each option.
+- Users can share poll links.
+- The poll creator can close or delete their own poll.
+- Other users cannot close or delete polls they do not own.
 
-### 4. Poll Sharing
+### 5. Poll Sharing and Public Access
 
-- Users can select the Share Poll button for an individual poll.
-- The application generates a unique public URL using the poll ID.
-- The link can be copied and shared with other users.
-- Anyone with the link can access the corresponding public poll page without logging in.
+- Users can copy a unique public link for each poll.
+- The shared link opens the individual public poll page.
+- Anyone with the link can view the poll and its current results without logging in.
+- Login is required to submit a vote.
 
-### 5. Public Poll Access and Voting
+### 6. Voting and Duplicate Vote Prevention
 
-- Shared poll links open the individual public poll page.
-- Users can view the poll question and available options without authentication.
-- Users can select an option and submit their vote.
-- The backend updates the selected option's vote count in MongoDB.
-- The updated poll information is retrieved and displayed.
+- Authenticated users can select one option and submit their vote.
+- The backend verifies the user identity and poll details.
+- A vote record is stored in MongoDB.
+- A unique compound index on `poll_id` and `voter_id` prevents the same user from voting more than once in the same poll.
+- Duplicate vote attempts are rejected by the backend.
+- The selected option's vote count is incremented in MongoDB.
 
-### 6. Real-Time Communication
+### 7. Poll Management
 
-- WebSocket connections allow clients to receive real-time notifications.
-- Redis Pub/Sub distributes notifications to connected WebSocket clients.
-- The frontend reloads the relevant poll information when an event is received.
-- Poll results can update without manually refreshing the page.
+- Only the user who created a poll can close or delete it.
+- The backend verifies poll ownership before allowing these operations.
+- Other authenticated users can view and share the poll but cannot manage it.
 
-## Real-Time Communication
+### 8. Real-Time Communication
 
-PulseVote uses Redis Pub/Sub and WebSockets to support real-time notifications.
+- Redis Pub/Sub distributes notifications when polls are created or votes are submitted.
+- WebSocket connections deliver these notifications to connected frontend clients.
+- The frontend reloads the relevant poll information after receiving an update.
+- Vote counts and percentages update automatically without manually refreshing the page.
+
+## Redis Channels and WebSocket Events
 
 ### Redis Channels
 
 | Channel | Purpose |
 |---|---|
-| `polls` | Publishes notifications when a new poll is created |
-| `poll:<pollID>` | Publishes notifications when a vote is submitted for a specific poll |
+| `polls` | Notifications when a new poll is created |
+| `poll:<pollID>` | Notifications when a vote is submitted for a specific poll |
 
 ### WebSocket Events
 
 | Event | Description |
 |---|---|
-| `poll_created` | Indicates that a new poll has been created |
-| `vote_updated` | Indicates that a vote has been submitted |
+| `poll_created` | A new poll has been created |
+| `vote_updated` | A vote has been submitted |
 
-The backend publishes events to Redis channels, and the WebSocket controller forwards those messages to connected clients.
-
-The frontend listens for these messages and reloads poll information to display the latest results.
-
-## Authentication and Validation
+## Authentication and Security
 
 - Passwords are hashed using bcrypt.
-- JWT tokens are generated using the HS256 signing algorithm.
-- JWT tokens have a 24-hour expiration period.
-- Protected routes use authentication middleware.
-- Poll creation requires a valid authentication token.
-- Poll questions and options are validated before saving.
-- Poll options must have unique, non-empty IDs and non-empty text.
-
-Public poll viewing and voting endpoints do not require authentication.
+- JWT is used for user authentication.
+- Protected routes require a valid authentication token.
+- Poll creation requires authentication.
+- Voting requires authentication.
+- MongoDB unique indexing prevents duplicate votes per user and poll.
+- Poll ownership is verified before close and delete operations.
+- Backend validation is performed before database operations.
 
 ## API Endpoints
 
@@ -165,27 +179,29 @@ Public poll viewing and voting endpoints do not require authentication.
 | Method | Endpoint | Description | Access |
 |---|---|---|---|
 | POST | `/api/register` | Register a new user | Public |
-| POST | `/api/login` | Authenticate an existing user | Public |
+| POST | `/api/login` | User login | Public |
 
-### Poll Management
+### Poll Operations
 
 | Method | Endpoint | Description | Access |
 |---|---|---|---|
-| POST | `/api/polls` | Create a new poll | JWT Protected |
-| GET | `/api/polls` | Retrieve available polls | Public |
-| GET | `/api/polls/:id` | Retrieve a specific poll | Public |
-| POST | `/api/polls/:id/vote` | Submit a vote | Public |
+| GET | `/api/polls` | Get all available polls | Public |
+| GET | `/api/polls/:id` | Get a specific poll | Public |
+| POST | `/api/polls` | Create a poll | JWT Protected |
+| POST | `/api/polls/:id/vote` | Submit a vote | JWT Protected |
+| PUT | `/api/polls/:id/close` | Close a poll | Creator Only |
+| DELETE | `/api/polls/:id` | Delete a poll | Creator Only |
 
 ### WebSocket
 
-| Method | Endpoint | Description |
+| Type | Endpoint | Description |
 |---|---|---|
-| WebSocket | `/ws/polls/:id` | Receive real-time notifications for a specific poll |
-| WebSocket | `/ws/polls/all` | Receive general poll creation notifications |
+| WebSocket | `/ws/polls/:id` | Receive updates for a specific poll |
+| WebSocket | `/ws/polls/all` | Receive new poll notifications |
 
 ## Database Design
 
-MongoDB is used to store user and poll information.
+MongoDB is used to store application data.
 
 ### Users Collection
 
@@ -198,7 +214,7 @@ Stores registered user information.
 
 ### Polls Collection
 
-Stores poll information and voting details.
+Stores poll information.
 
 - Poll ID
 - Question
@@ -206,8 +222,20 @@ Stores poll information and voting details.
 - Option ID
 - Option Text
 - Vote Count
+- Created By
+- Created At
+- Closed Status
 
-Each poll contains multiple options, and each option maintains its own vote count.
+### Votes Collection
+
+Stores individual vote records.
+
+- Poll ID
+- Voter ID
+- Option ID
+- Created At
+
+A unique compound index on `poll_id` and `voter_id` ensures that a user cannot vote more than once in the same poll.
 
 ## Project Structure
 
@@ -221,6 +249,7 @@ PulseVote/
 │   │   ├── auth_controller.go
 │   │   ├── get_poll_controller.go
 │   │   ├── poll_controller.go
+│   │   ├── poll_management_controller.go
 │   │   ├── vote_controller.go
 │   │   └── web_socket_controller.go
 │   ├── middleware/
@@ -234,6 +263,7 @@ PulseVote/
 │   ├── go.mod
 │   ├── go.sum
 │   └── main.go
+│
 ├── frontend/
 │   ├── public/
 │   ├── src/
@@ -254,18 +284,20 @@ PulseVote/
 │   ├── package-lock.json
 │   ├── vite.config.js
 │   └── index.html
+│
 └── README.md
 ```
 
 ## Prerequisites
 
-Make sure the following tools and services are available:
+Install the following tools and services:
 
 - Go
 - Node.js and npm
-- MongoDB database
-- Redis server
+- MongoDB
+- Redis
 - Git
+- Visual Studio Code (recommended)
 
 ## Installation and Setup
 
@@ -278,7 +310,7 @@ cd PulseVote
 
 ### 2. Backend Setup
 
-Navigate to the backend directory:
+Navigate to the backend folder:
 
 ```bash
 cd backend
@@ -290,7 +322,7 @@ Download the Go dependencies:
 go mod download
 ```
 
-Create a `.env` file inside the backend directory and configure the following environment variables:
+Create a `.env` file inside the backend folder:
 
 ```env
 PORT=8080
@@ -299,37 +331,31 @@ MONGO_URI=your_mongodb_connection_string
 REDIS_URL=your_redis_connection_string
 ```
 
-Replace the placeholder values with valid MongoDB and Redis connection details and a secure JWT secret.
+Replace the example values with your own valid credentials.
 
-Start the backend server:
+Start the backend:
 
 ```bash
-go run main.go
+go run .
 ```
 
-The backend will run at:
+The backend runs at:
 
 `http://localhost:8080`
 
 ### 3. Frontend Setup
 
-Open a separate terminal and navigate to the frontend directory:
+Open another terminal and navigate to the frontend folder:
 
 ```bash
 cd frontend
 ```
 
-Install the dependencies:
+Install dependencies:
 
 ```bash
 npm install
 ```
-
-Configure the backend API and WebSocket URLs in:
-
-`src/config.js`
-
-For local development, use the appropriate local backend URLs.
 
 Start the frontend development server:
 
@@ -337,20 +363,22 @@ Start the frontend development server:
 npm run dev
 ```
 
-The frontend will run at:
+The frontend runs at:
 
 `http://localhost:5173`
+
+The frontend configuration uses the local backend during development and the deployed backend in production.
 
 ## Environment Variables
 
 | Variable | Description |
 |---|---|
 | `PORT` | Backend server port |
-| `JWT_SECRET` | Secret key used for JWT signing |
+| `JWT_SECRET` | Secret key used for JWT authentication |
 | `MONGO_URI` | MongoDB connection string |
 | `REDIS_URL` | Redis connection URL |
 
-**Important:** Do not commit `.env` files, database credentials, Redis credentials, or secret keys to the GitHub repository.
+**Important:** Do not upload `.env` files, database credentials, Redis credentials, or secret keys to GitHub.
 
 ## Deployment
 
@@ -358,81 +386,64 @@ The application is deployed using Render.
 
 - **Frontend:** React application hosted on Render.
 - **Backend:** Go API hosted on Render.
-- **Database:** MongoDB connection configured through environment variables.
-- **Real-Time Messaging:** Redis connection configured through environment variables.
+- **Database:** MongoDB.
+- **Real-Time Messaging:** Redis.
 
-### Frontend Routing Configuration
+### Frontend Routing
 
-The frontend uses React Router with BrowserRouter for navigation.
+The frontend uses React Router with BrowserRouter.
 
-To support direct access to public poll URLs on Render, configure a rewrite rule in the frontend Static Site settings:
+For direct access to shared poll links on Render, configure the following rewrite rule in the frontend Static Site settings:
 
 | Setting | Value |
 |---|---|
 | Source | `/*` |
 | Destination | `/index.html` |
-| Action | `Rewrite` |
+| Action | Rewrite |
 
-This allows routes such as `/public-poll/:id` to load the React application when opened directly or through a shared link.
-
-Production service URLs and credentials should be configured through the deployment environment settings.
+This supports direct access to public poll routes such as `/public-poll/:id`.
 
 ## Technical Decisions
 
 ### Why React?
 
-React provides a component-based approach for building interactive user interfaces and managing application state.
+React provides reusable components and helps manage interactive user interfaces.
 
 ### Why Go and Gin?
 
-Go provides efficient backend execution, while Gin simplifies REST API development and route management.
+Go provides efficient backend execution, while Gin makes REST API development and route handling simple.
 
 ### Why MongoDB?
 
-MongoDB stores user and poll information in a flexible document-based structure.
+MongoDB stores user accounts, polls, options, and vote records in a flexible document structure.
 
 ### Why Redis Pub/Sub?
 
-Redis Pub/Sub enables the backend to distribute poll-related notifications through messaging channels.
+Redis Pub/Sub distributes poll creation and voting notifications between backend components.
 
 ### Why WebSockets?
 
-WebSockets provide persistent, two-way communication between the server and connected clients, making real-time notifications possible without repeatedly requesting updates.
+WebSockets provide real-time communication between the server and connected clients without requiring manual page refreshes.
 
 ### Why JWT?
 
-JWT provides token-based authentication for protecting routes that require a logged-in user.
-
-## Error Handling
-
-The backend handles common application errors, including:
-
-- Invalid registration or login details.
-- Duplicate email registration.
-- Missing or invalid authentication tokens.
-- Invalid poll IDs.
-- Missing or invalid poll options.
-- Polls that cannot be found.
-- Database operation failures.
-- Redis publishing or subscription failures.
-
-Appropriate HTTP status codes and error responses are returned for API requests.
+JWT provides token-based authentication and protects routes that require a logged-in user.
 
 ## Build and Verification
 
 ### Frontend Production Build
 
-Run the following command inside the frontend directory:
+Run inside the frontend directory:
 
 ```bash
 npm run build
 ```
 
-This generates the production-ready frontend build.
+This creates the production-ready frontend build.
 
 ### Backend Package Check
 
-Run the following command inside the backend directory:
+Run inside the backend directory:
 
 ```bash
 go test ./...
@@ -442,13 +453,10 @@ This checks the Go packages. The current project does not include dedicated auto
 
 ## Future Enhancements
 
-- Prevent users from voting multiple times on the same poll.
-- Add poll expiration dates.
-- Add poll creator management options.
-- Improve real-time result synchronization.
 - Add automated unit and integration tests.
-- Improve security and WebSocket authentication.
-- Add more detailed poll analytics and visualizations.
+- Add poll expiration dates.
+- Improve WebSocket authentication.
+- Add detailed poll analytics and visualizations.
 
 ## Author
 
