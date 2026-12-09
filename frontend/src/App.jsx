@@ -111,7 +111,7 @@ function AppContent() {
 
           <Route
             path="/public-poll/:id"
-            element={<PublicPoll />}
+            element={<PublicPoll token={token} />}
           />
 
           <Route

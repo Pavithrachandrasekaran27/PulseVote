@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"pulsevote/config"
 	"pulsevote/models"
@@ -21,16 +22,30 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 
 		if err := c.ShouldBindJSON(&poll); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "Invalid poll",
+				"error": "Invalid poll data",
 			})
 			return
 		}
 
 		poll.Question = strings.TrimSpace(poll.Question)
 
-		if poll.Question == "" || len(poll.Options) < 2 {
+		if poll.Question == "" {
 			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "Question and at least two options required",
+				"error": "Poll question is required",
+			})
+			return
+		}
+
+		if utf8.RuneCountInString(poll.Question) > 200 {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Question cannot exceed 200 characters",
+			})
+			return
+		}
+
+		if len(poll.Options) < 2 || len(poll.Options) > 6 {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "A poll must have between 2 and 6 options",
 			})
 			return
 		}
@@ -51,8 +66,6 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 			return
 		}
 
-		poll.CreatedBy = userIDString
-
 		seenOptionIDs := make(map[string]bool)
 
 		for i := range poll.Options {
@@ -70,7 +83,14 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 
 			if poll.Options[i].Text == "" {
 				c.JSON(http.StatusBadRequest, gin.H{
-					"error": "Options cannot be empty",
+					"error": "Option text is required",
+				})
+				return
+			}
+
+			if utf8.RuneCountInString(poll.Options[i].Text) > 50 {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"error": "Each option cannot exceed 50 characters",
 				})
 				return
 			}
@@ -80,11 +100,14 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 
 		poll.ID = bson.NewObjectID()
 		poll.CreatedAt = time.Now()
+		poll.CreatedBy = userIDString
+		poll.Closed = false
 
 		ctx := c.Request.Context()
 
 		_, err := db.Collection("polls").InsertOne(ctx, poll)
 		if err != nil {
+			log.Printf("Poll creation failed: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"error": "Poll creation failed",
 			})
@@ -92,21 +115,18 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 		}
 
 		if config.RedisClient != nil {
-			err := config.RedisClient.Publish(
+			if err := config.RedisClient.Publish(
 				ctx,
 				"polls",
 				"poll_created",
-			).Err()
-
-			if err != nil {
+			).Err(); err != nil {
 				log.Printf("Redis notification failed: %v", err)
 			}
-		} else {
-			log.Println("Redis client is not initialized")
 		}
 
 		c.JSON(http.StatusCreated, gin.H{
 			"message": "Poll created successfully",
+			"pollId":  poll.ID.Hex(),
 		})
 	}
 }

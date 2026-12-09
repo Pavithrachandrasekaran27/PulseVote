@@ -16,16 +16,32 @@ export default function CreatePoll({ token }) {
   }
 
   const addOption = () => {
-    setOptions([...options, ''])
+    if (options.length < 6) {
+      setOptions([...options, ''])
+    }
   }
 
   const createPoll = async (e) => {
     e.preventDefault()
     setMessage('')
 
-    if (!question.trim() || options.length < 2 ||
-        options.some(option => !option.trim())) {
-      setMessage('Enter a question and at least two options')
+    if (!question.trim() || options.some(option => !option.trim())) {
+      setMessage('Please enter a question and all options')
+      return
+    }
+
+    if (question.trim().length > 200) {
+      setMessage('Question must not exceed 200 characters')
+      return
+    }
+
+    if (options.length < 2 || options.length > 6) {
+      setMessage('Poll must have 2 to 6 options')
+      return
+    }
+
+    if (options.some(option => option.trim().length > 50)) {
+      setMessage('Each option must not exceed 50 characters')
       return
     }
 
@@ -53,9 +69,7 @@ export default function CreatePoll({ token }) {
         return
       }
 
-      navigate('/polls', {
-        state: { created: true }
-      })
+      navigate('/polls', { state: { created: true } })
     } catch {
       setMessage('Unable to create poll')
     }
@@ -72,6 +86,7 @@ export default function CreatePoll({ token }) {
           type="text"
           placeholder="Enter your poll question"
           value={question}
+          maxLength={200}
           onChange={e => setQuestion(e.target.value)}
           required
         />
@@ -82,12 +97,17 @@ export default function CreatePoll({ token }) {
             type="text"
             placeholder={`Option ${index + 1}`}
             value={option}
+            maxLength={50}
             onChange={e => updateOption(index, e.target.value)}
             required
           />
         ))}
 
-        <button type="button" onClick={addOption}>
+        <button
+          type="button"
+          onClick={addOption}
+          disabled={options.length >= 6}
+        >
           + Add Option
         </button>
 

@@ -1,26 +1,22 @@
 
 import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { API_URL, WS_URL } from '../config'
 
-export default function PublicPoll() {
+export default function PublicPoll({ token }) {
   const { id } = useParams()
 
   const [poll, setPoll] = useState(null)
   const [selectedOption, setSelectedOption] = useState('')
   const [loading, setLoading] = useState(true)
   const [voting, setVoting] = useState(false)
+  const [hasVoted, setHasVoted] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
   const loadPoll = useCallback(async () => {
     try {
-      setError('')
-
-      const response = await fetch(
-        `${API_URL}/api/polls/${id}`
-      )
-
+      const response = await fetch(`${API_URL}/api/polls/${id}`)
       const data = await response.json()
 
       if (!response.ok) {
@@ -29,7 +25,7 @@ export default function PublicPoll() {
 
       setPoll(data)
     } catch (err) {
-      setError(err.message || 'Something went wrong')
+      setError(err.message)
     } finally {
       setLoading(false)
     }
@@ -40,9 +36,7 @@ export default function PublicPoll() {
   }, [loadPoll])
 
   useEffect(() => {
-    const socket = new WebSocket(
-      `${WS_URL}/ws/polls/${id}`
-    )
+    const socket = new WebSocket(`${WS_URL}/ws/polls/${id}`)
 
     socket.onmessage = () => {
       loadPoll()
@@ -56,89 +50,134 @@ export default function PublicPoll() {
   }, [id, loadPoll])
 
   const handleVote = async () => {
-    if (!selectedOption) {
-      setMessage('Please select an option.')
+    setError('')
+    setMessage('')
+
+    if (!token) {
+      setMessage('Please login to vote.')
       return
     }
 
-    try {
-      setVoting(true)
-      setMessage('')
+    if (!selectedOption) {
+      setError('Please select an option.')
+      return
+    }
 
-      const response = await fetch(
-        `${API_URL}/api/polls/${id}/vote`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            optionId: selectedOption
-          })
-        }
-      )
+    if (poll?.closed) {
+      setError('This poll is closed.')
+      return
+    }
+
+    if (hasVoted) {
+      setError('You have already voted in this poll.')
+      return
+    }
+
+    setVoting(true)
+
+    try {
+      const response = await fetch(`${API_URL}/api/polls/${id}/vote`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          optionId: selectedOption
+        })
+      })
 
       const data = await response.json()
 
-      if (!response.ok) {
-        throw new Error(data.error || 'Unable to submit vote')
+      if (response.status === 409) {
+        setHasVoted(true)
+        throw new Error(data.error || 'You have already voted in this poll.')
       }
 
-      setMessage('Your vote has been submitted successfully!')
+      if (!response.ok) {
+        throw new Error(data.error || 'Voting failed.')
+      }
+
+      setHasVoted(true)
       setSelectedOption('')
+      setMessage('Your vote has been submitted successfully.')
 
       await loadPoll()
     } catch (err) {
-      setMessage(err.message || 'Failed to submit vote')
+      setError(err.message)
     } finally {
       setVoting(false)
     }
   }
 
   if (loading) {
-    return <h2>Loading poll...</h2>
+    return <p>Loading poll...</p>
   }
 
-  if (error || !poll) {
-    return (
-      <div className="public-poll">
-        <h2>Poll Not Found</h2>
-        <p>{error || 'This poll is unavailable.'}</p>
-      </div>
-    )
+  if (error && !poll) {
+    return <p>{error}</p>
   }
+
+  if (!poll) {
+    return <p>Poll not found.</p>
+  }
+
+  const options = poll.options || []
+  const totalVotes = options.reduce(
+    (total, option) => total + (option.votes || 0),
+    0
+  )
 
   return (
-    <div className="public-poll">
+    <div className="poll-container">
       <h2>{poll.question}</h2>
 
-      <p>Select an option and submit your vote.</p>
+      <p>Total Votes: {totalVotes}</p>
 
-      <div className="poll-options">
-        {poll.options?.map((option) => (
-          <label key={option.id} className="poll-option">
+      {poll.closed && <p>This poll is closed.</p>}
+
+      {options.map((option) => (
+        <div key={option.id} className="poll-option">
+          <label>
             <input
               type="radio"
               name="poll-option"
               value={option.id}
               checked={selectedOption === option.id}
-              onChange={() => setSelectedOption(option.id)}
+              onChange={(e) => setSelectedOption(e.target.value)}
+              disabled={poll.closed || hasVoted}
             />
 
-            <span>{option.text}</span>
-            <span>{option.votes} votes</span>
+            {option.text}
           </label>
-        ))}
-      </div>
+
+          <span>Votes: {option.votes || 0}</span>
+        </div>
+      ))}
+
+      {!token && (
+        <p>
+          <Link to="/login">Login</Link> to submit your vote.
+        </p>
+      )}
+
+      {error && <p className="error">{error}</p>}
+      {message && <p className="success">{message}</p>}
 
       <button
         onClick={handleVote}
-        disabled={voting || !selectedOption}
+        disabled={
+          voting ||
+          !selectedOption ||
+          poll.closed ||
+          hasVoted ||
+          !token
+        }
       >
         {voting ? 'Submitting...' : 'Submit Vote'}
       </button>
 
-      {message && <p role="status">{message}</p>}
+      {hasVoted && <p>You have already voted.</p>}
     </div>
   )
 }

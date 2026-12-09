@@ -16,9 +16,8 @@ func SetupRoutes(router *gin.Engine, db *mongo.Database) {
 
 	router.GET("/api/polls", controllers.GetPolls(db))
 	router.GET("/api/polls/:id", controllers.GetPollByID(db))
-	router.POST("/api/polls/:id/vote", controllers.Vote(db))
 
-	// WebSocket
+	// Public WebSocket route
 	router.GET("/ws/polls/:id", controllers.WebSocket)
 
 	// Protected routes
@@ -26,5 +25,8 @@ func SetupRoutes(router *gin.Engine, db *mongo.Database) {
 	protected.Use(middleware.AuthMiddleware())
 	{
 		protected.POST("/polls", controllers.CreatePoll(db))
+		protected.POST("/polls/:id/vote", controllers.Vote(db))
+		protected.PUT("/polls/:id/close", controllers.ClosePoll(db))
+		protected.DELETE("/polls/:id", controllers.DeletePoll(db))
 	}
 }

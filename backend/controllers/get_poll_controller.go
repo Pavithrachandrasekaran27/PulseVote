@@ -4,6 +4,8 @@ package controllers
 import (
 	"net/http"
 
+	"pulsevote/models"
+
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -11,23 +13,22 @@ import (
 
 func GetPolls(db *mongo.Database) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		ctx := c.Request.Context()
-
-		polls := make([]bson.M, 0)
+		var polls []models.Poll
 
 		cursor, err := db.Collection("polls").Find(
-			ctx,
+			c.Request.Context(),
 			bson.M{},
 		)
+
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"error": "Failed to fetch polls",
 			})
 			return
 		}
-		defer cursor.Close(ctx)
+		defer cursor.Close(c.Request.Context())
 
-		if err := cursor.All(ctx, &polls); err != nil {
+		if err := cursor.All(c.Request.Context(), &polls); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"error": "Failed to read polls",
 			})
@@ -41,6 +42,7 @@ func GetPolls(db *mongo.Database) gin.HandlerFunc {
 func GetPollByID(db *mongo.Database) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		pollID, err := bson.ObjectIDFromHex(c.Param("id"))
+
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"error": "Invalid poll ID",
@@ -48,7 +50,7 @@ func GetPollByID(db *mongo.Database) gin.HandlerFunc {
 			return
 		}
 
-		var poll bson.M
+		var poll models.Poll
 
 		err = db.Collection("polls").FindOne(
 			c.Request.Context(),

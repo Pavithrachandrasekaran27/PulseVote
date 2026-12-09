@@ -1,3 +1,4 @@
+
 package models
 
 import (
@@ -12,6 +13,7 @@ type Poll struct {
 	Options   []Option      `bson:"options" json:"options"`
 	CreatedAt time.Time     `bson:"created_at" json:"createdAt"`
 	CreatedBy string        `bson:"created_by" json:"createdBy"`
+	Closed    bool          `bson:"closed" json:"closed"`
 }
 
 type Option struct {
