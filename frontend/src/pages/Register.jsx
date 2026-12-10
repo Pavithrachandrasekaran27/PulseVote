@@ -19,7 +19,7 @@ export default function Register() {
     const userData = {
       name: name.trim(),
       email: email.trim(),
-      password: password
+      password
     }
 
     if (!userData.name || !userData.email || !userData.password) {
@@ -29,12 +29,6 @@ export default function Register() {
 
     try {
       setLoading(true)
-
-      console.log('Register data:', {
-        name: userData.name,
-        email: userData.email,
-        password: 'HIDDEN'
-      })
 
       const response = await fetch(`${API_URL}/api/register`, {
         method: 'POST',
@@ -65,15 +59,19 @@ export default function Register() {
 
   return (
     <div className="auth-box">
-      <h2>Create Account</h2>
-      <p>Register with PulseVote</p>
+      <div className="auth-heading">
+        <h2>Create Account</h2>
+        <p>Join PulseVote and start creating polls.</p>
+      </div>
 
       {message && (
         <p className="message">{message}</p>
       )}
 
       <form onSubmit={handleRegister}>
+        <label htmlFor="register-name">Full Name</label>
         <input
+          id="register-name"
           type="text"
           placeholder="Enter your name"
           value={name}
@@ -81,7 +79,9 @@ export default function Register() {
           required
         />
 
+        <label htmlFor="register-email">Email Address</label>
         <input
+          id="register-email"
           type="email"
           placeholder="Enter your email"
           value={email}
@@ -89,20 +89,22 @@ export default function Register() {
           required
         />
 
+        <label htmlFor="register-password">Password</label>
         <input
+          id="register-password"
           type="password"
-          placeholder="Enter your password"
+          placeholder="Create a password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
         />
 
         <button type="submit" disabled={loading}>
-          {loading ? 'Registering...' : 'Register'}
+          {loading ? 'Creating Account...' : 'Create Account'}
         </button>
       </form>
 
-      <p>
+      <p className="auth-footer">
         Already have an account? <Link to="/login">Login</Link>
       </p>
     </div>

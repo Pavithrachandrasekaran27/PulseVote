@@ -1,5 +1,5 @@
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useLocation } from 'react-router-dom'
 import { API_URL, WS_URL } from '../config'
 
@@ -10,32 +10,55 @@ export default function AvailablePolls({ token }) {
   const [votedPolls, setVotedPolls] = useState({})
   const location = useLocation()
 
-  let currentUserId = ''
+  const currentUserId = useMemo(() => {
+    try {
+      if (!token) return ''
 
-  try {
-    currentUserId = JSON.parse(
-      atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))
-    ).userId
-  } catch {}
+      const payload = token.split('.')[1]
+      const normalized = payload.replace(/-/g, '+').replace(/_/g, '/')
+      const padded = normalized.padEnd(
+        normalized.length + (4 - normalized.length % 4) % 4,
+        '='
+      )
 
-  const getPollId = poll =>
-    poll.id || poll._id?.$oid || poll._id?.hex || poll._id
+      return JSON.parse(atob(padded)).userId || ''
+    } catch {
+      return ''
+    }
+  }, [token])
+
+  const getPollId = (poll) =>
+    String(poll.id || poll._id?.$oid || poll._id?.hex || poll._id || '')
 
   const loadPolls = useCallback(async () => {
     try {
       const response = await fetch(`${API_URL}/api/polls`)
       const data = await response.json()
 
-      if (response.ok) {
-        setPolls(Array.isArray(data) ? data : [])
-      } else {
+      if (!response.ok) {
         setMessage(data.error || 'Unable to load polls')
+        return
       }
+
+      const allPolls = Array.isArray(data) ? [...data] : []
+
+      allPolls.sort((a, b) => {
+        const aOwner =
+          String(a.createdBy || a.created_by || '') === currentUserId
+
+        const bOwner =
+          String(b.createdBy || b.created_by || '') === currentUserId
+
+        return Number(bOwner) - Number(aOwner)
+      })
+
+      setPolls(allPolls)
+      setMessage('')
     } catch (error) {
       console.error('Load polls error:', error)
       setMessage('Unable to connect to server')
     }
-  }, [])
+  }, [currentUserId])
 
   useEffect(() => {
     loadPolls()
@@ -43,7 +66,10 @@ export default function AvailablePolls({ token }) {
 
   useEffect(() => {
     const socket = new WebSocket(`${WS_URL}/ws/polls/all`)
-    socket.onmessage = loadPolls
+
+    socket.onmessage = () => loadPolls()
+    socket.onerror = (error) =>
+      console.error('All polls WebSocket error:', error)
 
     return () => socket.close()
   }, [loadPolls])
@@ -53,16 +79,19 @@ export default function AvailablePolls({ token }) {
   useEffect(() => {
     if (!pollIds) return
 
-    const sockets = pollIds.split(',').map(id => {
+    const sockets = pollIds.split(',').map((id) => {
       const socket = new WebSocket(`${WS_URL}/ws/polls/${id}`)
-      socket.onmessage = loadPolls
+
+      socket.onmessage = () => loadPolls()
+      socket.onerror = (error) =>
+        console.error('Poll WebSocket error:', error)
+
       return socket
     })
 
-    return () => sockets.forEach(socket => socket.close())
+    return () => sockets.forEach((socket) => socket.close())
   }, [pollIds, loadPolls])
 
-  // Submit vote
   const vote = async (pollId, optionId) => {
     if (!token) {
       setMessage('Please login to vote.')
@@ -74,7 +103,7 @@ export default function AvailablePolls({ token }) {
       return
     }
 
-    setVotingPolls(previous => ({
+    setVotingPolls((previous) => ({
       ...previous,
       [pollId]: true
     }))
@@ -94,10 +123,11 @@ export default function AvailablePolls({ token }) {
       const data = await response.json()
 
       if (response.status === 409) {
-        setVotedPolls(previous => ({
+        setVotedPolls((previous) => ({
           ...previous,
           [pollId]: true
         }))
+
         setMessage(data.error || 'You have already voted in this poll.')
         return
       }
@@ -107,27 +137,30 @@ export default function AvailablePolls({ token }) {
         return
       }
 
-      setVotedPolls(previous => ({
+      setVotedPolls((previous) => ({
         ...previous,
         [pollId]: true
       }))
 
       setMessage('Vote recorded successfully!')
       await loadPolls()
-
     } catch (error) {
       console.error('Vote error:', error)
       setMessage('Unable to submit vote. Check backend connection.')
     } finally {
-      setVotingPolls(previous => ({
+      setVotingPolls((previous) => ({
         ...previous,
         [pollId]: false
       }))
     }
   }
 
-  // Share poll
-  const sharePoll = async pollId => {
+  const sharePoll = async (pollId) => {
+    if (!pollId) {
+      setMessage('Invalid poll link.')
+      return
+    }
+
     const link = `${window.location.origin}/public-poll/${pollId}`
 
     try {
@@ -138,7 +171,6 @@ export default function AvailablePolls({ token }) {
     }
   }
 
-  // Close or delete poll
   const managePoll = async (pollId, action) => {
     const confirmed = window.confirm(
       action === 'close'
@@ -168,7 +200,6 @@ export default function AvailablePolls({ token }) {
 
       setMessage(action === 'close' ? 'Poll closed!' : 'Poll deleted!')
       await loadPolls()
-
     } catch (error) {
       console.error('Manage poll error:', error)
       setMessage('Unable to complete the action')
@@ -185,7 +216,9 @@ export default function AvailablePolls({ token }) {
 
       {message && <p className="message">{message}</p>}
 
-      {polls.length === 0 && <p>No polls available</p>}
+      {polls.length === 0 && (
+        <p>No polls available</p>
+      )}
 
       {polls.map((poll, index) => {
         const pollId = getPollId(poll)
@@ -196,47 +229,66 @@ export default function AvailablePolls({ token }) {
         ) || 0
 
         const isOwner =
-          (poll.createdBy || poll.created_by) === currentUserId
+          String(poll.createdBy || poll.created_by || '') === currentUserId
 
         const alreadyVoted = votedPolls[pollId] === true
 
+        const colors = [
+          '#3B82F6',
+          '#EF4444',
+          '#16A34A',
+          '#F59E0B',
+          '#8B5CF6',
+          '#EC4899'
+        ]
+
         return (
           <div className="poll-item" key={pollId || index}>
-            <h3>{poll.question}</h3>
+            <div className="poll-heading-row">
+              <h3>{poll.question}</h3>
 
-            <button onClick={() => sharePoll(pollId)}>
-              Share Poll
-            </button>
+              <p className="creator-name">
+                Created by: {poll.creatorName || 'Unknown User'}
+              </p>
+            </div>
 
-            {isOwner && !poll.closed && (
-              <button onClick={() => managePoll(pollId, 'close')}>
-                Close Poll
+            <div className="poll-actions">
+              <button
+                type="button"
+                onClick={() => sharePoll(pollId)}
+              >
+                Share Poll
               </button>
-            )}
 
-            {isOwner && (
-              <button onClick={() => managePoll(pollId, 'delete')}>
-                Delete Poll
-              </button>
-            )}
+              {isOwner && !poll.closed && (
+                <button
+                  type="button"
+                  onClick={() => managePoll(pollId, 'close')}
+                >
+                  Close Poll
+                </button>
+              )}
 
-            {poll.closed && <p>This poll is closed.</p>}
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => managePoll(pollId, 'delete')}
+                >
+                  Delete Poll
+                </button>
+              )}
+            </div>
+
+            {poll.closed && (
+              <p className="poll-closed-message">This poll is closed.</p>
+            )}
 
             {poll.options?.map((option, optionIndex) => {
               const votes = Number(option.votes || 0)
 
-              const percentage = totalVotes
+              const percentage = totalVotes > 0
                 ? (votes / totalVotes) * 100
                 : 0
-
-              const colors = [
-                '#3B82F6',
-                '#EF4444',
-                '#16A34A',
-                '#F59E0B',
-                '#8B5CF6',
-                '#EC4899'
-              ]
 
               return (
                 <div className="poll-option" key={option.id || optionIndex}>
@@ -258,6 +310,7 @@ export default function AvailablePolls({ token }) {
                   </div>
 
                   <button
+                    type="button"
                     disabled={
                       !pollId ||
                       poll.closed ||

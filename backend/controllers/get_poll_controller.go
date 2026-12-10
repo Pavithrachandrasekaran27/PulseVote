@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func GetPolls(db *mongo.Database) gin.HandlerFunc {
@@ -18,6 +19,9 @@ func GetPolls(db *mongo.Database) gin.HandlerFunc {
 		cursor, err := db.Collection("polls").Find(
 			c.Request.Context(),
 			bson.M{},
+			options.Find().SetSort(bson.D{
+				{Key: "created_at", Value: -1},
+			}),
 		)
 
 		if err != nil {
@@ -33,6 +37,38 @@ func GetPolls(db *mongo.Database) gin.HandlerFunc {
 				"error": "Failed to read polls",
 			})
 			return
+		}
+
+		userIDs := make(map[string]bool)
+
+		for _, poll := range polls {
+			if poll.CreatedBy != "" {
+				userIDs[poll.CreatedBy] = true
+			}
+		}
+
+		names := make(map[string]string)
+
+		for userID := range userIDs {
+			objectID, err := bson.ObjectIDFromHex(userID)
+			if err != nil {
+				continue
+			}
+
+			var user models.User
+
+			err = db.Collection("users").FindOne(
+				c.Request.Context(),
+				bson.M{"_id": objectID},
+			).Decode(&user)
+
+			if err == nil {
+				names[userID] = user.Name
+			}
+		}
+
+		for i := range polls {
+			polls[i].CreatorName = names[polls[i].CreatedBy]
 		}
 
 		c.JSON(http.StatusOK, polls)
@@ -69,6 +105,21 @@ func GetPollByID(db *mongo.Database) gin.HandlerFunc {
 				"error": "Failed to fetch poll",
 			})
 			return
+		}
+
+		if poll.CreatedBy != "" {
+			objectID, err := bson.ObjectIDFromHex(poll.CreatedBy)
+			if err == nil {
+				var user models.User
+				err = db.Collection("users").FindOne(
+					c.Request.Context(),
+					bson.M{"_id": objectID},
+				).Decode(&user)
+
+				if err == nil {
+					poll.CreatorName = user.Name
+				}
+			}
 		}
 
 		c.JSON(http.StatusOK, poll)

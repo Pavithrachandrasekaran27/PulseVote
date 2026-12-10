@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { API_URL } from '../config'
 
@@ -7,18 +7,33 @@ export default function Login({ setToken }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(false)
+
   const navigate = useNavigate()
   const location = useLocation()
+
+  useEffect(() => {
+    if (location.state?.registered) {
+      setMessage('Registration successful! Please login.')
+      window.history.replaceState({}, document.title)
+    }
+  }, [location.state])
 
   const handleLogin = async (e) => {
     e.preventDefault()
     setMessage('')
+    setLoading(true)
 
     try {
       const response = await fetch(`${API_URL}/api/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password
+        })
       })
 
       const data = await response.json()
@@ -29,50 +44,63 @@ export default function Login({ setToken }) {
       }
 
       if (!data.token) {
-        setMessage('Token not received from server')
+        setMessage('Login failed: Authentication token missing')
         return
       }
 
       localStorage.setItem('token', data.token)
+      localStorage.setItem('userName', data.name || 'User')
+
       setToken(data.token)
-      navigate('/dashboard')
-    } catch {
+
+      navigate('/dashboard', { replace: true })
+
+    } catch (error) {
+      console.error('Login error:', error)
       setMessage('Unable to connect to server')
+    } finally {
+      setLoading(false)
     }
   }
 
   return (
     <div className="auth-box">
-      <h2>Login</h2>
-      <p>Welcome back to PulseVote</p>
+      <div className="auth-heading">
+        <h2>Welcome Back!</h2>
+        <p>Login to continue to PulseVote.</p>
+      </div>
 
-      {location.state?.registered && (
-        <p className="success">Registration successful! Please login.</p>
+      {message && (
+        <p className="message">{message}</p>
       )}
 
-      {message && <p className="message">{message}</p>}
-
       <form onSubmit={handleLogin}>
+        <label htmlFor="login-email">Email Address</label>
         <input
+          id="login-email"
           type="email"
           placeholder="Enter your email"
           value={email}
-          onChange={e => setEmail(e.target.value)}
+          onChange={(e) => setEmail(e.target.value)}
           required
         />
 
+        <label htmlFor="login-password">Password</label>
         <input
+          id="login-password"
           type="password"
           placeholder="Enter your password"
           value={password}
-          onChange={e => setPassword(e.target.value)}
+          onChange={(e) => setPassword(e.target.value)}
           required
         />
 
-        <button type="submit">Login</button>
+        <button type="submit" disabled={loading}>
+          {loading ? 'Logging in...' : 'Login'}
+        </button>
       </form>
 
-      <p>
+      <p className="auth-footer">
         Don't have an account? <Link to="/register">Register</Link>
       </p>
     </div>

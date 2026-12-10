@@ -7,6 +7,8 @@ export default function CreatePoll({ token }) {
   const [question, setQuestion] = useState('')
   const [options, setOptions] = useState(['', ''])
   const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(false)
+
   const navigate = useNavigate()
 
   const updateOption = (index, value) => {
@@ -21,7 +23,12 @@ export default function CreatePoll({ token }) {
     }
   }
 
-  const createPoll = async (e) => {
+  const removeOption = index => {
+    if (options.length <= 2) return
+    setOptions(options.filter((_, i) => i !== index))
+  }
+
+  const createPoll = async e => {
     e.preventDefault()
     setMessage('')
 
@@ -44,6 +51,8 @@ export default function CreatePoll({ token }) {
       setMessage('Each option must not exceed 50 characters')
       return
     }
+
+    setLoading(true)
 
     try {
       const response = await fetch(`${API_URL}/api/polls`, {
@@ -70,49 +79,84 @@ export default function CreatePoll({ token }) {
       }
 
       navigate('/polls', { state: { created: true } })
-    } catch {
+    } catch (error) {
+      console.error('Create poll error:', error)
       setMessage('Unable to create poll')
+    } finally {
+      setLoading(false)
     }
   }
 
   return (
-    <div className="poll-box">
-      <h2>Create a Poll</h2>
+    <div className="create-poll-page">
+      <div className="create-poll-card">
+        <div className="create-poll-heading">
+          <h2>Create a Poll</h2>
+          <p>Create a question and share it with others.</p>
+        </div>
 
-      {message && <p className="message">{message}</p>}
+        {message && <p className="message">{message}</p>}
 
-      <form onSubmit={createPoll}>
-        <input
-          type="text"
-          placeholder="Enter your poll question"
-          value={question}
-          maxLength={200}
-          onChange={e => setQuestion(e.target.value)}
-          required
-        />
+        <form onSubmit={createPoll}>
+          <label htmlFor="poll-question">Poll Question</label>
 
-        {options.map((option, index) => (
           <input
-            key={index}
+            id="poll-question"
             type="text"
-            placeholder={`Option ${index + 1}`}
-            value={option}
-            maxLength={50}
-            onChange={e => updateOption(index, e.target.value)}
+            placeholder="Enter your poll question"
+            value={question}
+            maxLength={200}
+            onChange={e => setQuestion(e.target.value)}
             required
           />
-        ))}
 
-        <button
-          type="button"
-          onClick={addOption}
-          disabled={options.length >= 6}
-        >
-          + Add Option
-        </button>
+          <div className="option-title-row">
+            <label>Poll Options</label>
+            <span>{options.length}/6 options</span>
+          </div>
 
-        <button type="submit">Create Poll</button>
-      </form>
+          {options.map((option, index) => (
+            <div className="create-option-row" key={index}>
+              <input
+                type="text"
+                placeholder={`Option ${index + 1}`}
+                value={option}
+                maxLength={50}
+                onChange={e => updateOption(index, e.target.value)}
+                required
+              />
+
+              {options.length > 2 && (
+                <button
+                  type="button"
+                  className="remove-option-button"
+                  onClick={() => removeOption(index)}
+                  aria-label={`Remove option ${index + 1}`}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          ))}
+
+          <button
+            type="button"
+            className="add-option-button"
+            onClick={addOption}
+            disabled={options.length >= 6}
+          >
+            + Add Option
+          </button>
+
+          <button
+            type="submit"
+            className="create-submit-button"
+            disabled={loading}
+          >
+            {loading ? 'Creating...' : 'Create Poll'}
+          </button>
+        </form>
+      </div>
     </div>
   )
 }

@@ -2,10 +2,15 @@
 import { Link } from 'react-router-dom'
 
 export default function Dashboard() {
+  const userName = localStorage.getItem('userName') || 'User'
+
   return (
     <div className="dashboard">
       <div className="dashboard-header">
-        <h2>Welcome to PulseVote!</h2>
+        <h2>Welcome to PulseVote</h2>
+
+        <h3>Hello, {userName}!</h3>
+
         <p>Create, share and participate in live polls.</p>
       </div>
 

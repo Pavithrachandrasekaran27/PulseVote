@@ -19,7 +19,11 @@ import PublicPoll from './pages/PublicPoll'
 import './App.css'
 
 function ProtectedRoute({ token, children }) {
-  return token ? children : <Navigate to="/login" replace />
+  if (!token) {
+    return <Navigate to="/login" replace />
+  }
+
+  return children
 }
 
 function AppContent() {
@@ -29,16 +33,21 @@ function AppContent() {
 
   const navigate = useNavigate()
 
-  const logout = () => {
+  const handleLogout = () => {
     localStorage.removeItem('token')
+    localStorage.removeItem('userName')
     setToken('')
-    navigate('/login')
+    navigate('/login', { replace: true })
   }
 
   return (
     <div className="app">
       <header className="navbar">
-        <Link to={token ? '/dashboard' : '/login'}>
+        <Link
+          to={token ? '/dashboard' : '/login'}
+          className="navbar-brand"
+          style={{ textDecoration: 'none' }}
+        >
           <h1>PulseVote</h1>
         </Link>
 
@@ -47,7 +56,9 @@ function AppContent() {
             <Link to="/dashboard">Dashboard</Link>
             <Link to="/create-poll">Create Poll</Link>
             <Link to="/polls">Available Polls</Link>
-            <button onClick={logout}>Logout</button>
+            <button type="button" onClick={handleLogout}>
+              Logout
+            </button>
           </nav>
         )}
       </header>

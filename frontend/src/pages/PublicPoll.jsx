@@ -24,6 +24,7 @@ export default function PublicPoll({ token }) {
       }
 
       setPoll(data)
+      setError('')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -111,73 +112,113 @@ export default function PublicPoll({ token }) {
   }
 
   if (loading) {
-    return <p>Loading poll...</p>
+    return <div className="public-poll-card">Loading poll...</div>
   }
 
   if (error && !poll) {
-    return <p>{error}</p>
+    return <div className="public-poll-card error">{error}</div>
   }
 
   if (!poll) {
-    return <p>Poll not found.</p>
+    return <div className="public-poll-card">Poll not found.</div>
   }
 
   const options = poll.options || []
+
   const totalVotes = options.reduce(
     (total, option) => total + (option.votes || 0),
     0
   )
 
   return (
-    <div className="poll-container">
-      <h2>{poll.question}</h2>
+    <div className="public-poll-page">
+      <div className="public-poll-card">
+        <div className="public-poll-heading">
+          <h2>{poll.question}</h2>
 
-      <p>Total Votes: {totalVotes}</p>
-
-      {poll.closed && <p>This poll is closed.</p>}
-
-      {options.map((option) => (
-        <div key={option.id} className="poll-option">
-          <label>
-            <input
-              type="radio"
-              name="poll-option"
-              value={option.id}
-              checked={selectedOption === option.id}
-              onChange={(e) => setSelectedOption(e.target.value)}
-              disabled={poll.closed || hasVoted}
-            />
-
-            {option.text}
-          </label>
-
-          <span>Votes: {option.votes || 0}</span>
+          <span className={poll.closed ? 'poll-status closed' : 'poll-status open'}>
+            {poll.closed ? 'Closed' : 'Active'}
+          </span>
         </div>
-      ))}
 
-      {!token && (
-        <p>
-          <Link to="/login">Login</Link> to submit your vote.
-        </p>
-      )}
+        <div className="public-poll-total">
+          <span>Total Votes</span>
+          <strong>{totalVotes}</strong>
+        </div>
 
-      {error && <p className="error">{error}</p>}
-      {message && <p className="success">{message}</p>}
+        <div className="public-poll-options">
+          {options.map((option) => {
+            const votes = option.votes || 0
+            const percentage = totalVotes > 0
+              ? Math.round((votes / totalVotes) * 100)
+              : 0
 
-      <button
-        onClick={handleVote}
-        disabled={
-          voting ||
-          !selectedOption ||
-          poll.closed ||
-          hasVoted ||
-          !token
-        }
-      >
-        {voting ? 'Submitting...' : 'Submit Vote'}
-      </button>
+            return (
+              <div key={option.id} className="public-poll-option">
+                <label className="public-poll-choice">
+                  <input
+                    type="radio"
+                    name="poll-option"
+                    value={option.id}
+                    checked={selectedOption === option.id}
+                    onChange={(e) => setSelectedOption(e.target.value)}
+                    disabled={poll.closed || hasVoted}
+                  />
 
-      {hasVoted && <p>You have already voted.</p>}
+                  <span>{option.text}</span>
+                </label>
+
+                <div className="public-poll-result">
+                  <div className="public-poll-progress">
+                    <div
+                      className="public-poll-progress-fill"
+                      style={{ width: `${percentage}%` }}
+                    />
+                  </div>
+
+                  <div className="public-poll-vote-info">
+                    <span>{votes} votes</span>
+                    <strong>{percentage}%</strong>
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        {poll.closed && (
+          <p className="poll-info-message">This poll is closed.</p>
+        )}
+
+        {!token && (
+          <p className="poll-info-message">
+            <Link to="/login">Login</Link> to submit your vote.
+          </p>
+        )}
+
+        {error && <p className="error">{error}</p>}
+        {message && <p className="success">{message}</p>}
+
+        <button
+          className="public-poll-submit"
+          onClick={handleVote}
+          disabled={
+            voting ||
+            !selectedOption ||
+            poll.closed ||
+            hasVoted ||
+            !token
+          }
+        >
+          {voting ? 'Submitting...' : 'Submit Vote'}
+        </button>
+
+        {hasVoted && (
+          <p className="poll-info-message">
+            You have already voted in this poll.
+          </p>
+        )}
+      </div>
     </div>
   )
 }

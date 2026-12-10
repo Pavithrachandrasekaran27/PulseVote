@@ -191,6 +191,7 @@ func Login(db *mongo.Database) gin.HandlerFunc {
 		c.JSON(http.StatusOK, gin.H{
 			"message": "Login successful",
 			"token":   tokenString,
+			"name":    user.Name,
 		})
 	}
 }
