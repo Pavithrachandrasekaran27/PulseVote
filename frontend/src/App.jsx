@@ -6,6 +6,7 @@ import {
   Route,
   Navigate,
   Link,
+  NavLink,
   useNavigate
 } from 'react-router-dom'
 
@@ -47,30 +48,49 @@ function AppContent() {
     navigate('/login', { replace: true })
   }
 
+  const navLinkClass = ({ isActive }) =>
+    `nav-link${isActive ? ' active' : ''}`
+
   return (
     <div className="app">
       <header className="navbar">
         <Link
           to={token ? '/dashboard' : '/login'}
           className="navbar-brand"
-          style={{ textDecoration: 'none' }}
         >
-          <h1>PulseVote</h1>
+          <span className="brand-icon">P</span>
+          <span className="brand-name">PulseVote</span>
         </Link>
 
         {token && (
-          <nav>
-            <span className="header-username">
-              Hello, {userName || 'User'}!
-            </span>
+          <nav className="navbar-nav">
+            <div className="nav-links">
+              <NavLink to="/dashboard" className={navLinkClass}>
+                Dashboard
+              </NavLink>
 
-            <Link to="/dashboard">Dashboard</Link>
-            <Link to="/create-poll">Create Poll</Link>
-            <Link to="/polls">Available Polls</Link>
+              <NavLink to="/create-poll" className={navLinkClass}>
+                Create Poll
+              </NavLink>
 
-            <button type="button" onClick={handleLogout}>
-              Logout
-            </button>
+              <NavLink to="/polls" className={navLinkClass}>
+                Available Polls
+              </NavLink>
+            </div>
+
+            <div className="nav-user">
+              <span className="header-username">
+                Hello, {userName || 'User'}!
+              </span>
+
+              <button
+                type="button"
+                className="logout-button"
+                onClick={handleLogout}
+              >
+                Logout
+              </button>
+            </div>
           </nav>
         )}
       </header>

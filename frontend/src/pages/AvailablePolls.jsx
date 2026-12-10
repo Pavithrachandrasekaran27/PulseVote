@@ -37,7 +37,7 @@ export default function AvailablePolls({ token }) {
     String(poll.createdBy || poll.created_by || '') === currentUserId
 
   const myPolls = useMemo(
-    () => polls.filter((poll) => isPollOwner(poll)),
+    () => polls.filter(isPollOwner),
     [polls, currentUserId]
   )
 
@@ -46,7 +46,6 @@ export default function AvailablePolls({ token }) {
     [polls, currentUserId]
   )
 
-  // Poll counts
   const totalPolls = polls.length
   const myPollsCount = myPolls.length
   const otherPollsCount = otherPolls.length
@@ -238,21 +237,36 @@ export default function AvailablePolls({ token }) {
     return (
       <div className="poll-item" key={pollId || index}>
         <div className="poll-heading-row">
-          <h3>{poll.question}</h3>
+          <div>
+            <h3>{poll.question}</h3>
+            <p className="creator-name">
+              Created by: {poll.creatorName || 'Unknown User'}
+            </p>
+          </div>
 
-          <p className="creator-name">
-            Created by: {poll.creatorName || 'Unknown User'}
-          </p>
+          <span className={`poll-status ${poll.closed ? 'closed' : 'open'}`}>
+            {poll.closed ? 'Closed' : 'Active'}
+          </span>
+        </div>
+
+        <div className="poll-summary">
+          <span>📊 {totalVotes} votes</span>
+          <span>{poll.options?.length || 0} options</span>
         </div>
 
         <div className="poll-actions">
-          <button type="button" onClick={() => sharePoll(pollId)}>
+          <button
+            type="button"
+            className="share-poll-button"
+            onClick={() => sharePoll(pollId)}
+          >
             Share Poll
           </button>
 
           {isOwner && !poll.closed && (
             <button
               type="button"
+              className="close-poll-button"
               onClick={() => managePoll(pollId, 'close')}
             >
               Close Poll
@@ -262,6 +276,7 @@ export default function AvailablePolls({ token }) {
           {isOwner && (
             <button
               type="button"
+              className="delete-poll-button"
               onClick={() => managePoll(pollId, 'delete')}
             >
               Delete Poll
@@ -270,122 +285,95 @@ export default function AvailablePolls({ token }) {
         </div>
 
         {poll.closed && (
-          <p className="poll-closed-message">This poll is closed.</p>
+          <p className="poll-closed-message">
+            This poll is closed. Voting is no longer available.
+          </p>
         )}
 
-        {poll.options?.map((option, optionIndex) => {
-          const votes = Number(option.votes || 0)
+        <div className="poll-options-list">
+          {poll.options?.map((option, optionIndex) => {
+            const votes = Number(option.votes || 0)
 
-          const percentage = totalVotes > 0
-            ? (votes / totalVotes) * 100
-            : 0
+            const percentage = totalVotes > 0
+              ? (votes / totalVotes) * 100
+              : 0
 
-          return (
-            <div className="poll-option" key={option.id || optionIndex}>
-              <div className="option-details">
-                <strong>{option.text}</strong>
-                <span>
-                  {percentage.toFixed(0)}% ({votes} votes)
-                </span>
+            return (
+              <div className="poll-option" key={option.id || optionIndex}>
+                <div className="option-details">
+                  <strong>{option.text}</strong>
+                  <span>
+                    {percentage.toFixed(0)}% ({votes} votes)
+                  </span>
+                </div>
+
+                <div className="progress-track">
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${percentage}%`,
+                      backgroundColor: colors[optionIndex % colors.length]
+                    }}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={
+                    !pollId ||
+                    poll.closed ||
+                    votingPolls[pollId] ||
+                    alreadyVoted
+                  }
+                  onClick={() => vote(pollId, option.id)}
+                >
+                  {votingPolls[pollId]
+                    ? 'Voting...'
+                    : alreadyVoted
+                      ? 'Already Voted'
+                      : 'Vote'}
+                </button>
               </div>
-
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{
-                    width: `${percentage}%`,
-                    backgroundColor: colors[optionIndex % colors.length]
-                  }}
-                />
-              </div>
-
-              <button
-                type="button"
-                disabled={
-                  !pollId ||
-                  poll.closed ||
-                  votingPolls[pollId] ||
-                  alreadyVoted
-                }
-                onClick={() => vote(pollId, option.id)}
-              >
-                {votingPolls[pollId]
-                  ? 'Voting...'
-                  : alreadyVoted
-                    ? 'Already Voted'
-                    : 'Vote'}
-              </button>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
       </div>
     )
   }
 
-  const folderStyle = {
-    width: '100%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: '16px',
-    background: '#EFF6FF',
-    border: '1px solid #BFDBFE',
-    borderRadius: '10px',
-    cursor: 'pointer',
-    color: '#1E40AF',
-    fontSize: '16px',
-    fontWeight: '600',
-    textAlign: 'left',
-    marginBottom: '12px'
-  }
-
-  const countCardStyle = {
-    flex: '1 1 150px',
-    minWidth: '0',
-    padding: '18px 12px',
-    borderRadius: '12px',
-    background: '#EFF6FF',
-    border: '1px solid #BFDBFE',
-    textAlign: 'center'
-  }
-
   return (
     <div className="poll-box">
-      <h2>Available Polls</h2>
+      <div className="poll-page-header">
+        <div>
+          <span className="poll-page-label">POLL MANAGEMENT</span>
+          <h1>Available Polls</h1>
+          <p>Manage your polls and participate in live voting.</p>
+        </div>
+      </div>
 
-      {/* Poll Count Cards */}
-      <div
-        className="poll-count-cards"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '14px',
-          margin: '20px 0'
-        }}
-      >
-        <div style={countCardStyle}>
-          <h2 style={{ color: '#2563EB', margin: '0 0 8px' }}>
-            {totalPolls}
-          </h2>
-          <p style={{ margin: 0, fontWeight: '600' }}>Total Polls</p>
+      <div className="poll-count-cards">
+        <div className="poll-count-card my-count">
+          <span className="count-card-icon">📝</span>
+          <div>
+            <h2>{myPollsCount}</h2>
+            <p>My Polls</p>
+          </div>
         </div>
 
-        <div style={countCardStyle}>
-          <h2 style={{ color: '#16A34A', margin: '0 0 8px' }}>
-            {myPollsCount}
-          </h2>
-          <p style={{ margin: 0, fontWeight: '600' }}>
-            My Created Polls
-          </p>
+        <div className="poll-count-card other-count">
+          <span className="count-card-icon">🗳️</span>
+          <div>
+            <h2>{otherPollsCount}</h2>
+            <p>Other Polls</p>
+          </div>
         </div>
 
-        <div style={countCardStyle}>
-          <h2 style={{ color: '#D97706', margin: '0 0 8px' }}>
-            {otherPollsCount}
-          </h2>
-          <p style={{ margin: 0, fontWeight: '600' }}>
-            Other Users' Polls
-          </p>
+        <div className="poll-count-card total-count">
+          <span className="count-card-icon">📊</span>
+          <div>
+            <h2>{totalPolls}</h2>
+            <p>Total Polls</p>
+          </div>
         </div>
       </div>
 
@@ -393,26 +381,36 @@ export default function AvailablePolls({ token }) {
         <p className="success">Poll created successfully!</p>
       )}
 
-      {message && <p className="message">{message}</p>}
+      {message && (
+        <p className="message">{message}</p>
+      )}
 
-      {polls.length === 0 && (
-        <p>No polls available</p>
+      {polls.length === 0 && !message && (
+        <div className="empty-polls">
+          <div className="empty-polls-icon">📋</div>
+          <h3>No polls available</h3>
+          <p>Create a poll or check back later for available polls.</p>
+        </div>
       )}
 
       {polls.length > 0 && (
         <div className="poll-folders">
-
           <section className="poll-folder">
             <button
               type="button"
-              style={folderStyle}
+              className="poll-folder-toggle"
               onClick={() => setShowMyPolls((previous) => !previous)}
               aria-expanded={showMyPolls}
             >
-              <span>
-                📁 My Created Polls ({myPolls.length})
+              <span className="folder-title">
+                <span className="folder-icon">📁</span>
+                <span>My Polls</span>
+                <span className="folder-count">{myPolls.length}</span>
               </span>
-              <span>{showMyPolls ? '▼' : '▶'}</span>
+
+              <span className="folder-arrow">
+                {showMyPolls ? '▼' : '▶'}
+              </span>
             </button>
 
             {showMyPolls && (
@@ -420,7 +418,9 @@ export default function AvailablePolls({ token }) {
                 {myPolls.length > 0 ? (
                   myPolls.map(renderPoll)
                 ) : (
-                  <p>No polls created by you yet.</p>
+                  <p className="empty-folder">
+                    You have not created any polls yet.
+                  </p>
                 )}
               </div>
             )}
@@ -429,14 +429,19 @@ export default function AvailablePolls({ token }) {
           <section className="poll-folder">
             <button
               type="button"
-              style={folderStyle}
+              className="poll-folder-toggle"
               onClick={() => setShowOtherPolls((previous) => !previous)}
               aria-expanded={showOtherPolls}
             >
-              <span>
-                📁 Available Polls ({otherPolls.length})
+              <span className="folder-title">
+                <span className="folder-icon">📁</span>
+                <span>Other Polls</span>
+                <span className="folder-count">{otherPolls.length}</span>
               </span>
-              <span>{showOtherPolls ? '▼' : '▶'}</span>
+
+              <span className="folder-arrow">
+                {showOtherPolls ? '▼' : '▶'}
+              </span>
             </button>
 
             {showOtherPolls && (
@@ -444,12 +449,13 @@ export default function AvailablePolls({ token }) {
                 {otherPolls.length > 0 ? (
                   otherPolls.map(renderPoll)
                 ) : (
-                  <p>No other polls available.</p>
+                  <p className="empty-folder">
+                    No other users' polls are available.
+                  </p>
                 )}
               </div>
             )}
           </section>
-
         </div>
       )}
     </div>

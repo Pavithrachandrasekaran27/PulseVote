@@ -20,7 +20,7 @@ export default function PublicPoll({ token }) {
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.error || 'Unable to load poll')
+        throw new Error(data.error || 'Unable to load poll.')
       }
 
       setPoll(data)
@@ -92,7 +92,9 @@ export default function PublicPoll({ token }) {
 
       if (response.status === 409) {
         setHasVoted(true)
-        throw new Error(data.error || 'You have already voted in this poll.')
+        throw new Error(
+          data.error || 'You have already voted in this poll.'
+        )
       }
 
       if (!response.ok) {
@@ -112,15 +114,41 @@ export default function PublicPoll({ token }) {
   }
 
   if (loading) {
-    return <div className="public-poll-card">Loading poll...</div>
+    return (
+      <div className="public-poll-page">
+        <div className="public-poll-card loading-card">
+          <div className="loading-spinner" />
+          <p>Loading poll...</p>
+        </div>
+      </div>
+    )
   }
 
   if (error && !poll) {
-    return <div className="public-poll-card error">{error}</div>
+    return (
+      <div className="public-poll-page">
+        <div className="public-poll-card">
+          <p className="error">{error}</p>
+          <Link to="/polls" className="back-to-polls">
+            Back to Polls
+          </Link>
+        </div>
+      </div>
+    )
   }
 
   if (!poll) {
-    return <div className="public-poll-card">Poll not found.</div>
+    return (
+      <div className="public-poll-page">
+        <div className="public-poll-card">
+          <h2>Poll Not Found</h2>
+          <p>This poll may have been deleted or is unavailable.</p>
+          <Link to="/polls" className="back-to-polls">
+            Back to Polls
+          </Link>
+        </div>
+      </div>
+    )
   }
 
   const options = poll.options || []
@@ -133,20 +161,34 @@ export default function PublicPoll({ token }) {
   return (
     <div className="public-poll-page">
       <div className="public-poll-card">
-        <div className="public-poll-heading">
-          <h2>{poll.question}</h2>
+
+        <div className="public-poll-topline">
+          <span className="public-poll-kicker">PULSEVOTE</span>
 
           <span className={poll.closed ? 'poll-status closed' : 'poll-status open'}>
+            <span className="status-dot" />
             {poll.closed ? 'Closed' : 'Active'}
           </span>
         </div>
 
+        <div className="public-poll-heading">
+          <h2>{poll.question}</h2>
+          <p>Choose your preferred option and submit your vote.</p>
+        </div>
+
         <div className="public-poll-total">
-          <span>Total Votes</span>
-          <strong>{totalVotes}</strong>
+          <div>
+            <span className="total-votes-label">Total Votes</span>
+            <strong>{totalVotes}</strong>
+          </div>
+          <span className="total-votes-icon">↗</span>
         </div>
 
         <div className="public-poll-options">
+          <h3 className="public-poll-section-title">
+            Voting Options
+          </h3>
+
           {options.map((option) => {
             const votes = option.votes || 0
             const percentage = totalVotes > 0
@@ -154,7 +196,12 @@ export default function PublicPoll({ token }) {
               : 0
 
             return (
-              <div key={option.id} className="public-poll-option">
+              <div
+                key={option.id}
+                className={`public-poll-option ${
+                  selectedOption === option.id ? 'selected' : ''
+                }`}
+              >
                 <label className="public-poll-choice">
                   <input
                     type="radio"
@@ -162,7 +209,7 @@ export default function PublicPoll({ token }) {
                     value={option.id}
                     checked={selectedOption === option.id}
                     onChange={(e) => setSelectedOption(e.target.value)}
-                    disabled={poll.closed || hasVoted}
+                    disabled={poll.closed || hasVoted || voting}
                   />
 
                   <span>{option.text}</span>
@@ -187,12 +234,14 @@ export default function PublicPoll({ token }) {
         </div>
 
         {poll.closed && (
-          <p className="poll-info-message">This poll is closed.</p>
+          <p className="poll-info-message">
+            This poll is closed. Voting is no longer available.
+          </p>
         )}
 
         {!token && (
           <p className="poll-info-message">
-            <Link to="/login">Login</Link> to submit your vote.
+            Please <Link to="/login">Login</Link> to submit your vote.
           </p>
         )}
 
@@ -210,7 +259,11 @@ export default function PublicPoll({ token }) {
             !token
           }
         >
-          {voting ? 'Submitting...' : 'Submit Vote'}
+          {voting
+            ? 'Submitting Vote...'
+            : hasVoted
+              ? 'Vote Submitted'
+              : 'Submit Vote'}
         </button>
 
         {hasVoted && (
@@ -218,6 +271,11 @@ export default function PublicPoll({ token }) {
             You have already voted in this poll.
           </p>
         )}
+
+        <div className="public-poll-footer">
+          Live results update automatically.
+        </div>
+
       </div>
     </div>
   )

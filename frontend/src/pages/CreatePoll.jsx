@@ -91,70 +91,115 @@ export default function CreatePoll({ token }) {
     <div className="create-poll-page">
       <div className="create-poll-card">
         <div className="create-poll-heading">
-          <h2>Create a Poll</h2>
-          <p>Create a question and share it with others.</p>
+          <div className="create-poll-icon">＋</div>
+
+          <span className="create-poll-label">
+            NEW POLL
+          </span>
+
+          <h1>Create a Poll</h1>
+
+          <p>
+            Ask a question, add your options, and share your
+            poll with others.
+          </p>
         </div>
 
-        {message && <p className="message">{message}</p>}
+        {message && (
+          <div className="message create-poll-message">
+            {message}
+          </div>
+        )}
 
         <form onSubmit={createPoll}>
-          <label htmlFor="poll-question">Poll Question</label>
+          <div className="form-field">
+            <div className="form-label-row">
+              <label htmlFor="poll-question">
+                Poll Question
+              </label>
+              <span>Required</span>
+            </div>
 
-          <input
-            id="poll-question"
-            type="text"
-            placeholder="Enter your poll question"
-            value={question}
-            maxLength={200}
-            onChange={e => setQuestion(e.target.value)}
-            required
-          />
+            <input
+              id="poll-question"
+              type="text"
+              placeholder="e.g. What is your favourite programming language?"
+              value={question}
+              maxLength={200}
+              onChange={e => setQuestion(e.target.value)}
+              required
+            />
 
-          <div className="option-title-row">
-            <label>Poll Options</label>
-            <span>{options.length}/6 options</span>
+            <div className="character-count">
+              {question.length}/200 characters
+            </div>
           </div>
 
-          {options.map((option, index) => (
-            <div className="create-option-row" key={index}>
-              <input
-                type="text"
-                placeholder={`Option ${index + 1}`}
-                value={option}
-                maxLength={50}
-                onChange={e => updateOption(index, e.target.value)}
-                required
-              />
+          <div className="poll-options-section">
+            <div className="option-title-row">
+              <div>
+                <label>Poll Options</label>
+                <p>Add at least 2 options for voting.</p>
+              </div>
 
-              {options.length > 2 && (
-                <button
-                  type="button"
-                  className="remove-option-button"
-                  onClick={() => removeOption(index)}
-                  aria-label={`Remove option ${index + 1}`}
-                >
-                  ×
-                </button>
-              )}
+              <span className="option-count">
+                {options.length}/6
+              </span>
             </div>
-          ))}
 
-          <button
-            type="button"
-            className="add-option-button"
-            onClick={addOption}
-            disabled={options.length >= 6}
-          >
-            + Add Option
-          </button>
+            <div className="create-options-list">
+              {options.map((option, index) => (
+                <div className="create-option-row" key={index}>
+                  <span className="option-number">
+                    {index + 1}
+                  </span>
 
-          <button
-            type="submit"
-            className="create-submit-button"
-            disabled={loading}
-          >
-            {loading ? 'Creating...' : 'Create Poll'}
-          </button>
+                  <input
+                    type="text"
+                    placeholder={`Enter option ${index + 1}`}
+                    value={option}
+                    maxLength={50}
+                    onChange={e =>
+                      updateOption(index, e.target.value)
+                    }
+                    required
+                  />
+
+                  {options.length > 2 && (
+                    <button
+                      type="button"
+                      className="remove-option-button"
+                      onClick={() => removeOption(index)}
+                      aria-label={`Remove option ${index + 1}`}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="add-option-button"
+              onClick={addOption}
+              disabled={options.length >= 6}
+            >
+              + Add Another Option
+            </button>
+          </div>
+
+          <div className="create-poll-footer">
+            <p>You can add between 2 and 6 options.</p>
+
+            <button
+              type="submit"
+              className="create-submit-button"
+              disabled={loading}
+            >
+              {loading ? 'Creating Poll...' : 'Create Poll →'}
+            </button>
+          </div>
         </form>
       </div>
     </div>
