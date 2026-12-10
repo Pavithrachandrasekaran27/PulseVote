@@ -1,8 +1,6 @@
-
 package controllers
 
 import (
-	"context"
 	"log"
 	"net/http"
 
@@ -22,9 +20,17 @@ var upgrader = websocket.Upgrader{
 }
 
 func WebSocket(c *gin.Context) {
-	log.Println("WebSocket request received:", c.Param("id"))
-
 	pollID := c.Param("id")
+
+	log.Println("WebSocket request received:", pollID)
+
+	if config.RedisClient == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"error": "Redis is not available",
+		})
+		return
+	}
+
 	channel := "poll:" + pollID
 
 	if pollID == "all" {
@@ -38,12 +44,12 @@ func WebSocket(c *gin.Context) {
 	}
 	defer conn.Close()
 
-	pubsub := config.RedisClient.Subscribe(
-		context.Background(), channel,
-	)
+	ctx := c.Request.Context()
+
+	pubsub := config.RedisClient.Subscribe(ctx, channel)
 	defer pubsub.Close()
 
-	_, err = pubsub.Receive(context.Background())
+	_, err = pubsub.Receive(ctx)
 	if err != nil {
 		log.Println("Redis subscription error:", err)
 		return
@@ -79,6 +85,9 @@ func WebSocket(c *gin.Context) {
 			}
 
 		case <-done:
+			return
+
+		case <-ctx.Done():
 			return
 		}
 	}

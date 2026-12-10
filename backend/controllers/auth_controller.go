@@ -1,197 +1,80 @@
 
-package controllers
+package config
 
 import (
-	"net/http"
-	"net/mail"
+	"context"
+	"fmt"
 	"os"
 	"strings"
 	"time"
 
-	"pulsevote/models"
-
-	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt/v5"
+	"github.com/joho/godotenv"
+	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"golang.org/x/crypto/bcrypt"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-type RegisterInput struct {
-	Name     string `json:"name"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
+func ConnectDB() (*mongo.Database, error) {
+	_ = godotenv.Load()
 
-type LoginInput struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
+	mongoURL := strings.TrimSpace(os.Getenv("MONGO_URI"))
 
-func Register(db *mongo.Database) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		var input RegisterInput
-
-		if err := c.ShouldBindJSON(&input); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid data"})
-			return
-		}
-
-		input.Name = strings.TrimSpace(input.Name)
-		input.Email = strings.TrimSpace(input.Email)
-
-		if input.Name == "" || input.Email == "" || input.Password == "" {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "All fields required",
-			})
-			return
-		}
-
-		parsedEmail, err := mail.ParseAddress(input.Email)
-		if err != nil || parsedEmail.Address != input.Email {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "Invalid email address",
-			})
-			return
-		}
-
-		if len(input.Password) < 8 || len([]byte(input.Password)) > 72 {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "Password must be 8 to 72 bytes",
-			})
-			return
-		}
-
-		collection := db.Collection("users")
-		ctx := c.Request.Context()
-
-		err = collection.FindOne(
-			ctx,
-			map[string]interface{}{"email": input.Email},
-		).Err()
-
-		if err == nil {
-			c.JSON(http.StatusConflict, gin.H{
-				"error": "Email already exists",
-			})
-			return
-		}
-
-		if err != mongo.ErrNoDocuments {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "Database error",
-			})
-			return
-		}
-
-		hashedPassword, err := bcrypt.GenerateFromPassword(
-			[]byte(input.Password),
-			bcrypt.DefaultCost,
-		)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "Password encryption failed",
-			})
-			return
-		}
-
-		user := models.User{
-			Name:      input.Name,
-			Email:     input.Email,
-			Password:  string(hashedPassword),
-			CreatedAt: time.Now(),
-		}
-
-		_, err = collection.InsertOne(ctx, user)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "Registration failed",
-			})
-			return
-		}
-
-		c.JSON(http.StatusCreated, gin.H{
-			"message": "Registration successful",
-		})
+	if mongoURL == "" {
+		return nil, fmt.Errorf("MongoDB URL is missing")
 	}
-}
 
-func Login(db *mongo.Database) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		var input LoginInput
-
-		if err := c.ShouldBindJSON(&input); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "Invalid data",
-			})
-			return
-		}
-
-		input.Email = strings.TrimSpace(input.Email)
-
-		if input.Email == "" || input.Password == "" {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "Email and password are required",
-			})
-			return
-		}
-
-		var user models.User
-
-		err := db.Collection("users").FindOne(
-			c.Request.Context(),
-			map[string]interface{}{"email": input.Email},
-		).Decode(&user)
-
-		if err == mongo.ErrNoDocuments {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Invalid email or password",
-			})
-			return
-		}
-
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "Database error",
-			})
-			return
-		}
-
-		if bcrypt.CompareHashAndPassword(
-			[]byte(user.Password),
-			[]byte(input.Password),
-		) != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Invalid email or password",
-			})
-			return
-		}
-
-		secret := os.Getenv("JWT_SECRET")
-
-		if secret == "" {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "Server authentication configuration error",
-			})
-			return
-		}
-
-		token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-			"userId": user.ID.Hex(),
-			"exp":    time.Now().Add(24 * time.Hour).Unix(),
-		})
-
-		tokenString, err := token.SignedString([]byte(secret))
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "Token generation failed",
-			})
-			return
-		}
-
-		c.JSON(http.StatusOK, gin.H{
-			"message": "Login successful",
-			"token":   tokenString,
-			"name":    user.Name,
-		})
+	client, err := mongo.Connect(
+		options.Client().ApplyURI(mongoURL),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("MongoDB connection failed: %w", err)
 	}
+
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		10*time.Second,
+	)
+	defer cancel()
+
+	if err := client.Ping(ctx, nil); err != nil {
+		_ = client.Disconnect(context.Background())
+		return nil, fmt.Errorf("MongoDB ping failed: %w", err)
+	}
+
+	db := client.Database("pulsevote")
+
+	// Prevent duplicate votes by the same user in a poll.
+	_, err = db.Collection("votes").Indexes().CreateOne(
+		ctx,
+		mongo.IndexModel{
+			Keys: bson.D{
+				{Key: "poll_id", Value: 1},
+				{Key: "voter_id", Value: 1},
+			},
+			Options: options.Index().SetUnique(true),
+		},
+	)
+	if err != nil {
+		_ = client.Disconnect(context.Background())
+		return nil, fmt.Errorf("Vote index creation failed: %w", err)
+	}
+
+	// Prevent multiple accounts from using the same email.
+	_, err = db.Collection("users").Indexes().CreateOne(
+		ctx,
+		mongo.IndexModel{
+			Keys: bson.D{
+				{Key: "email", Value: 1},
+			},
+			Options: options.Index().SetUnique(true),
+		},
+	)
+	if err != nil {
+		_ = client.Disconnect(context.Background())
+		return nil, fmt.Errorf("User email index creation failed: %w", err)
+	}
+
+	fmt.Println("MongoDB Connected Successfully!")
+
+	return db, nil
 }
