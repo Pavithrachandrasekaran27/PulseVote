@@ -28,15 +28,22 @@ function ProtectedRoute({ token, children }) {
 
 function AppContent() {
   const [token, setToken] = useState(
-    localStorage.getItem('token') || ''
+    sessionStorage.getItem('token') || ''
+  )
+
+  const [userName, setUserName] = useState(
+    sessionStorage.getItem('userName') || ''
   )
 
   const navigate = useNavigate()
 
   const handleLogout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('userName')
+    sessionStorage.removeItem('token')
+    sessionStorage.removeItem('userName')
+
     setToken('')
+    setUserName('')
+
     navigate('/login', { replace: true })
   }
 
@@ -53,9 +60,14 @@ function AppContent() {
 
         {token && (
           <nav>
+            <span className="header-username">
+              Hello, {userName || 'User'}!
+            </span>
+
             <Link to="/dashboard">Dashboard</Link>
             <Link to="/create-poll">Create Poll</Link>
             <Link to="/polls">Available Polls</Link>
+
             <button type="button" onClick={handleLogout}>
               Logout
             </button>
@@ -80,7 +92,12 @@ function AppContent() {
             element={
               token
                 ? <Navigate to="/dashboard" replace />
-                : <Login setToken={setToken} />
+                : (
+                  <Login
+                    setToken={setToken}
+                    setUserName={setUserName}
+                  />
+                )
             }
           />
 

@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom'
 
 export default function Dashboard() {
-  const userName = localStorage.getItem('userName') || 'User'
+  const userName = sessionStorage.getItem('userName') || 'User'
 
   return (
     <div className="dashboard">

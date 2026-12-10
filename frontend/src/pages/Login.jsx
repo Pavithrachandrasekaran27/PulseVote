@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { API_URL } from '../config'
 
-export default function Login({ setToken }) {
+export default function Login({ setToken, setUserName }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
@@ -48,10 +48,13 @@ export default function Login({ setToken }) {
         return
       }
 
-      localStorage.setItem('token', data.token)
-      localStorage.setItem('userName', data.name || 'User')
+      const loggedInUser = data.name || 'User'
+
+      sessionStorage.setItem('token', data.token)
+      sessionStorage.setItem('userName', loggedInUser)
 
       setToken(data.token)
+      setUserName(loggedInUser)
 
       navigate('/dashboard', { replace: true })
 
