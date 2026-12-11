@@ -56,7 +56,9 @@ export default function Login({ setToken, setUserName }) {
       setToken(data.token)
       setUserName(loggedInUser)
 
-      navigate('/dashboard', { replace: true })
+      const redirectTo = location.state?.from || '/dashboard'
+
+      navigate(redirectTo, { replace: true })
 
     } catch (error) {
       console.error('Login error:', error)

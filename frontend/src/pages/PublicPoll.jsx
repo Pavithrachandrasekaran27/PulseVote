@@ -32,13 +32,11 @@ export default function PublicPoll({ token }) {
     }
   }, [id])
 
-  // Load poll details
   useEffect(() => {
     setLoading(true)
     loadPoll()
   }, [loadPoll])
 
-  // Check whether the current logged-in user has already voted
   useEffect(() => {
     let active = true
 
@@ -48,9 +46,7 @@ export default function PublicPoll({ token }) {
     setError('')
 
     const checkVoteStatus = async () => {
-      if (!token) {
-        return
-      }
+      if (!token) return
 
       try {
         const response = await fetch(
@@ -83,7 +79,6 @@ export default function PublicPoll({ token }) {
     }
   }, [id, token])
 
-  // Live results
   useEffect(() => {
     const socket = new WebSocket(`${WS_URL}/ws/polls/${id}`)
 
@@ -139,9 +134,7 @@ export default function PublicPoll({ token }) {
       const data = await response.json()
 
       if (response.status === 409) {
-        if (
-          data.error?.toLowerCase().includes('already voted')
-        ) {
+        if (data.error?.toLowerCase().includes('already voted')) {
           setHasVoted(true)
         }
 
@@ -294,7 +287,14 @@ export default function PublicPoll({ token }) {
 
         {!token && (
           <p className="poll-info-message">
-            Please <Link to="/login">Login</Link> to submit your vote.
+            Please{' '}
+            <Link
+              to="/login"
+              state={{ from: `/public-poll/${id}` }}
+            >
+              Login
+            </Link>{' '}
+            to submit your vote.
           </p>
         )}
 

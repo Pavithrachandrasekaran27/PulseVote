@@ -7,7 +7,8 @@ import {
   Navigate,
   Link,
   NavLink,
-  useNavigate
+  useNavigate,
+  useLocation
 } from 'react-router-dom'
 
 import Login from './pages/Login'
@@ -39,6 +40,7 @@ function AppContent() {
   )
 
   const navigate = useNavigate()
+  const location = useLocation()
 
   const handleLogout = () => {
     sessionStorage.removeItem('token')
@@ -113,7 +115,12 @@ function AppContent() {
             path="/login"
             element={
               token
-                ? <Navigate to="/dashboard" replace />
+                ? (
+                  <Navigate
+                    to={location.state?.from || '/dashboard'}
+                    replace
+                  />
+                )
                 : (
                   <Login
                     setToken={setToken}
