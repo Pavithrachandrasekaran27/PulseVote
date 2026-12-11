@@ -32,10 +32,58 @@ export default function PublicPoll({ token }) {
     }
   }, [id])
 
+  // Load poll details
   useEffect(() => {
+    setLoading(true)
     loadPoll()
   }, [loadPoll])
 
+  // Check whether the current logged-in user has already voted
+  useEffect(() => {
+    let active = true
+
+    setHasVoted(false)
+    setSelectedOption('')
+    setMessage('')
+    setError('')
+
+    const checkVoteStatus = async () => {
+      if (!token) {
+        return
+      }
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/polls/${id}/my-vote`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Unable to check vote status.')
+        }
+
+        if (active) {
+          setHasVoted(data.hasVoted === true)
+        }
+      } catch (err) {
+        console.error('Vote status check failed:', err.message)
+      }
+    }
+
+    checkVoteStatus()
+
+    return () => {
+      active = false
+    }
+  }, [id, token])
+
+  // Live results
   useEffect(() => {
     const socket = new WebSocket(`${WS_URL}/ws/polls/${id}`)
 
@@ -91,7 +139,12 @@ export default function PublicPoll({ token }) {
       const data = await response.json()
 
       if (response.status === 409) {
-        setHasVoted(true)
+        if (
+          data.error?.toLowerCase().includes('already voted')
+        ) {
+          setHasVoted(true)
+        }
+
         throw new Error(
           data.error || 'You have already voted in this poll.'
         )
@@ -262,7 +315,7 @@ export default function PublicPoll({ token }) {
           {voting
             ? 'Submitting Vote...'
             : hasVoted
-              ? 'Vote Submitted'
+              ? 'Already Voted'
               : 'Submit Vote'}
         </button>
 

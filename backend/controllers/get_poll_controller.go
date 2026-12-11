@@ -111,6 +111,7 @@ func GetPollByID(db *mongo.Database) gin.HandlerFunc {
 			objectID, err := bson.ObjectIDFromHex(poll.CreatedBy)
 			if err == nil {
 				var user models.User
+
 				err = db.Collection("users").FindOne(
 					c.Request.Context(),
 					bson.M{"_id": objectID},
@@ -123,5 +124,61 @@ func GetPollByID(db *mongo.Database) gin.HandlerFunc {
 		}
 
 		c.JSON(http.StatusOK, poll)
+	}
+}
+
+// Check whether the logged-in user has already voted in this poll.
+func CheckMyVote(db *mongo.Database) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		pollID, err := bson.ObjectIDFromHex(c.Param("id"))
+
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Invalid poll ID",
+			})
+			return
+		}
+
+		userID, exists := c.Get("userId")
+		if !exists {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Unauthorized",
+			})
+			return
+		}
+
+		userIDString, ok := userID.(string)
+		if !ok || userIDString == "" {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Invalid user ID",
+			})
+			return
+		}
+
+		err = db.Collection("votes").FindOne(
+			c.Request.Context(),
+			bson.M{
+				"poll_id":  pollID,
+				"voter_id": userIDString,
+			},
+		).Err()
+
+		if err == mongo.ErrNoDocuments {
+			c.JSON(http.StatusOK, gin.H{
+				"hasVoted": false,
+			})
+			return
+		}
+
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Failed to check vote status",
+			})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"hasVoted": true,
+		})
 	}
 }

@@ -10,10 +10,15 @@ import (
 )
 
 func SetupRoutes(router *gin.Engine, db *mongo.Database) {
-	// Public routes
+	// Public authentication routes
 	router.POST("/api/register", controllers.Register(db))
 	router.POST("/api/login", controllers.Login(db))
 
+	// Public password reset routes
+	router.POST("/api/forgot-password", controllers.ForgotPassword(db))
+	router.POST("/api/reset-password", controllers.ResetPassword(db))
+
+	// Public poll routes
 	router.GET("/api/polls", controllers.GetPolls(db))
 	router.GET("/api/polls/:id", controllers.GetPollByID(db))
 
@@ -26,6 +31,10 @@ func SetupRoutes(router *gin.Engine, db *mongo.Database) {
 	{
 		protected.POST("/polls", controllers.CreatePoll(db))
 		protected.POST("/polls/:id/vote", controllers.Vote(db))
+
+		// Check whether the logged-in user has already voted
+		protected.GET("/polls/:id/my-vote", controllers.CheckMyVote(db))
+
 		protected.PUT("/polls/:id/close", controllers.ClosePoll(db))
 		protected.DELETE("/polls/:id", controllers.DeletePoll(db))
 	}

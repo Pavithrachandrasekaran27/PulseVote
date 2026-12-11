@@ -12,6 +12,8 @@ import {
 
 import Login from './pages/Login'
 import Register from './pages/Register'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
 import Dashboard from './pages/Dashboard'
 import CreatePoll from './pages/CreatePoll'
 import AvailablePolls from './pages/AvailablePolls'
@@ -128,6 +130,16 @@ function AppContent() {
                 ? <Navigate to="/dashboard" replace />
                 : <Register />
             }
+          />
+
+          <Route
+            path="/forgot-password"
+            element={<ForgotPassword />}
+          />
+
+          <Route
+            path="/reset-password"
+            element={<ResetPassword />}
           />
 
           <Route

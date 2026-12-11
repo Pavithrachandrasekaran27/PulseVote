@@ -23,12 +23,13 @@ export default function CreatePoll({ token }) {
     }
   }
 
-  const removeOption = index => {
-    if (options.length <= 2) return
-    setOptions(options.filter((_, i) => i !== index))
+  const removeOption = (index) => {
+    if (options.length > 2) {
+      setOptions(options.filter((_, i) => i !== index))
+    }
   }
 
-  const createPoll = async e => {
+  const createPoll = async (e) => {
     e.preventDefault()
     setMessage('')
 
@@ -90,20 +91,8 @@ export default function CreatePoll({ token }) {
   return (
     <div className="create-poll-page">
       <div className="create-poll-card">
-        <div className="create-poll-heading">
-          <div className="create-poll-icon">＋</div>
 
-          <span className="create-poll-label">
-            NEW POLL
-          </span>
-
-          <h1>Create a Poll</h1>
-
-          <p>
-            Ask a question, add your options, and share your
-            poll with others.
-          </p>
-        </div>
+        <h2>Create Poll</h2>
 
         {message && (
           <div className="message create-poll-message">
@@ -112,18 +101,16 @@ export default function CreatePoll({ token }) {
         )}
 
         <form onSubmit={createPoll}>
+
           <div className="form-field">
-            <div className="form-label-row">
-              <label htmlFor="poll-question">
-                Poll Question
-              </label>
-              <span>Required</span>
-            </div>
+            <label htmlFor="poll-question">
+              Poll Question
+            </label>
 
             <input
               id="poll-question"
               type="text"
-              placeholder="e.g. What is your favourite programming language?"
+              placeholder="Enter your poll question"
               value={question}
               maxLength={200}
               onChange={e => setQuestion(e.target.value)}
@@ -185,7 +172,7 @@ export default function CreatePoll({ token }) {
               onClick={addOption}
               disabled={options.length >= 6}
             >
-              + Add Another Option
+              + Add Option
             </button>
           </div>
 
@@ -197,9 +184,10 @@ export default function CreatePoll({ token }) {
               className="create-submit-button"
               disabled={loading}
             >
-              {loading ? 'Creating Poll...' : 'Create Poll →'}
+              {loading ? 'Creating Poll...' : 'Create Poll'}
             </button>
           </div>
+
         </form>
       </div>
     </div>

@@ -2,15 +2,16 @@
 package controllers
 
 import (
+	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
+	"encoding/json"
+	"io"
+	"log"
 	"net/http"
-	"net/smtp"
-	"net/url"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -38,6 +39,72 @@ type PasswordReset struct {
 	ExpiresAt time.Time     `bson:"expiresAt"`
 }
 
+type ResendEmailRequest struct {
+	From    string   `json:"from"`
+	To      []string `json:"to"`
+	Subject string   `json:"subject"`
+	HTML    string   `json:"html"`
+}
+
+func sendResetEmail(to, name, resetLink string) error {
+	apiKey := os.Getenv("RESEND_API_KEY")
+	from := os.Getenv("RESEND_FROM")
+
+	if apiKey == "" || from == "" {
+		return gin.Error{
+			Err: http.ErrMissingFile,
+		}
+	}
+
+	email := ResendEmailRequest{
+		From:    from,
+		To:      []string{to},
+		Subject: "PulseVote Password Reset",
+		HTML: `
+			<h2>Hello ` + name + `,</h2>
+			<p>You requested to reset your PulseVote password.</p>
+			<p>Click the link below to create a new password:</p>
+			<p><a href="` + resetLink + `">Reset My Password</a></p>
+			<p>This link expires in 30 minutes.</p>
+			<p>If you did not request this, please ignore this email.</p>
+		`,
+	}
+
+	body, err := json.Marshal(email)
+	if err != nil {
+		return err
+	}
+
+	req, err := http.NewRequestWithContext(
+		context.Background(),
+		http.MethodPost,
+		"https://api.resend.com/emails",
+		bytes.NewBuffer(body),
+	)
+	if err != nil {
+		return err
+	}
+
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	req.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{Timeout: 20 * time.Second}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		log.Printf("Resend API error: status=%d response=%s", resp.StatusCode, string(responseBody))
+		return http.ErrNotSupported
+	}
+
+	return nil
+}
+
 func ForgotPassword(db *mongo.Database) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var input ForgotPasswordInput
@@ -47,7 +114,7 @@ func ForgotPassword(db *mongo.Database) gin.HandlerFunc {
 			return
 		}
 
-		input.Email = strings.TrimSpace(input.Email)
+		input.Email = strings.ToLower(strings.TrimSpace(input.Email))
 
 		if input.Email == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Email is required"})
@@ -61,7 +128,6 @@ func ForgotPassword(db *mongo.Database) gin.HandlerFunc {
 			bson.M{"email": input.Email},
 		).Decode(&user)
 
-		// Do not reveal whether the email is registered.
 		if err == mongo.ErrNoDocuments {
 			c.JSON(http.StatusOK, gin.H{
 				"message": "If the email is registered, a reset link will be sent.",
@@ -87,7 +153,6 @@ func ForgotPassword(db *mongo.Database) gin.HandlerFunc {
 		ctx := c.Request.Context()
 		resetCollection := db.Collection("password_resets")
 
-		// Invalidate previous reset links for this user.
 		_, err = resetCollection.DeleteMany(ctx, bson.M{"userId": user.ID})
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Request failed"})
@@ -106,63 +171,25 @@ func ForgotPassword(db *mongo.Database) gin.HandlerFunc {
 			return
 		}
 
-		host := os.Getenv("SMTP_HOST")
-		port := os.Getenv("SMTP_PORT")
-		username := os.Getenv("SMTP_USERNAME")
-		password := os.Getenv("SMTP_PASSWORD")
-		from := os.Getenv("SMTP_FROM")
 		frontendURL := strings.TrimRight(os.Getenv("FRONTEND_URL"), "/")
 
-		if port == "" {
-			port = "587"
-		}
-		if from == "" {
-			from = username
-		}
-
-		if host == "" || username == "" || password == "" || from == "" || frontendURL == "" {
+		if frontendURL == "" {
 			_, _ = resetCollection.DeleteOne(ctx, bson.M{"tokenHash": tokenHash})
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Email service is not configured"})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Frontend URL is not configured"})
 			return
 		}
 
-		resetLink := frontendURL + "/reset-password?token=" + url.QueryEscape(token)
+		resetLink := frontendURL + "/reset-password?token=" + token
 
-		message := []byte(
-			"To: " + user.Email + "\r\n" +
-				"Subject: PulseVote Password Reset\r\n" +
-				"MIME-Version: 1.0\r\n" +
-				"Content-Type: text/plain; charset=UTF-8\r\n\r\n" +
-				"Hello " + user.Name + ",\r\n\r\n" +
-				"Use the link below to reset your PulseVote password:\r\n\r\n" +
-				resetLink + "\r\n\r\n" +
-				"This link expires in 30 minutes. If you did not request this, ignore this email.\r\n",
-		)
-
-		portNumber, err := strconv.Atoi(port)
-		if err != nil || portNumber < 1 || portNumber > 65535 {
-			_, _ = resetCollection.DeleteOne(ctx, bson.M{"tokenHash": tokenHash})
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Email service configuration is invalid"})
-			return
-		}
-
-		auth := smtp.PlainAuth("", username, password, host)
-		err = smtp.SendMail(
-			fmt.Sprintf("%s:%d", host, portNumber),
-			auth,
-			from,
-			[]string{user.Email},
-			message,
-		)
-
+		err = sendResetEmail(user.Email, user.Name, resetLink)
 		if err != nil {
 			_, _ = resetCollection.DeleteOne(ctx, bson.M{"tokenHash": tokenHash})
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not send reset email"})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not send reset email. Please check email service settings."})
 			return
 		}
 
 		c.JSON(http.StatusOK, gin.H{
-			"message": "If the email is registered, a reset link will be sent.",
+			"message": "Password reset link sent successfully. Please check your email.",
 		})
 	}
 }
@@ -226,7 +253,6 @@ func ResetPassword(db *mongo.Database) gin.HandlerFunc {
 			return
 		}
 
-		// Remove the used reset link.
 		_, _ = db.Collection("password_resets").DeleteMany(
 			ctx,
 			bson.M{"userId": reset.UserID},

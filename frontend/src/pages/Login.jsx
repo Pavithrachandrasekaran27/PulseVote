@@ -39,7 +39,7 @@ export default function Login({ setToken, setUserName }) {
       const data = await response.json()
 
       if (!response.ok) {
-        setMessage(data.error || 'Login failed')
+        setMessage(data.error || 'Invalid email or password')
         return
       }
 
@@ -97,6 +97,12 @@ export default function Login({ setToken, setUserName }) {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
+
+        <div style={{ textAlign: 'right', marginBottom: '15px' }}>
+          <Link to="/forgot-password">
+            Forgot Password?
+          </Link>
+        </div>
 
         <button type="submit" disabled={loading}>
           {loading ? 'Logging in...' : 'Login'}
