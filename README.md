@@ -41,10 +41,10 @@ The backend validates poll details before saving them to MongoDB.
 
 | Validation | Limit |
 |---|---|
-| Question length | Maximum 200 characters |
-| Option text length | Maximum 50 characters |
+| Question length | Maximum 70 characters |
+| Option text length | Maximum 25 characters |
 | Minimum options | 2 |
-| Maximum options | 6 |
+| Maximum options | 5 |
 | Empty question | Not allowed |
 | Empty option | Not allowed |
 

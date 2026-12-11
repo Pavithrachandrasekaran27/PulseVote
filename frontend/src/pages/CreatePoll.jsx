@@ -18,7 +18,7 @@ export default function CreatePoll({ token }) {
   }
 
   const addOption = () => {
-    if (options.length < 6) {
+    if (options.length < 5) {
       setOptions([...options, ''])
     }
   }
@@ -38,18 +38,18 @@ export default function CreatePoll({ token }) {
       return
     }
 
-    if (question.trim().length > 200) {
-      setMessage('Question must not exceed 200 characters')
+    if (question.trim().length > 70) {
+      setMessage('Question must not exceed 70 characters')
       return
     }
 
-    if (options.length < 2 || options.length > 6) {
-      setMessage('Poll must have 2 to 6 options')
+    if (options.length < 2 || options.length > 5) {
+      setMessage('Poll must have 2 to 5 options')
       return
     }
 
-    if (options.some(option => option.trim().length > 50)) {
-      setMessage('Each option must not exceed 50 characters')
+    if (options.some(option => option.trim().length > 25)) {
+      setMessage('Each option must not exceed 25 characters')
       return
     }
 
@@ -112,13 +112,13 @@ export default function CreatePoll({ token }) {
               type="text"
               placeholder="Enter your poll question"
               value={question}
-              maxLength={200}
+              maxLength={70}
               onChange={e => setQuestion(e.target.value)}
               required
             />
 
             <div className="character-count">
-              {question.length}/200 characters
+              {question.length}/70 characters
             </div>
           </div>
 
@@ -130,7 +130,7 @@ export default function CreatePoll({ token }) {
               </div>
 
               <span className="option-count">
-                {options.length}/6
+                {options.length}/5
               </span>
             </div>
 
@@ -145,7 +145,7 @@ export default function CreatePoll({ token }) {
                     type="text"
                     placeholder={`Enter option ${index + 1}`}
                     value={option}
-                    maxLength={50}
+                    maxLength={25}
                     onChange={e =>
                       updateOption(index, e.target.value)
                     }
@@ -170,14 +170,14 @@ export default function CreatePoll({ token }) {
               type="button"
               className="add-option-button"
               onClick={addOption}
-              disabled={options.length >= 6}
+              disabled={options.length >= 5}
             >
               + Add Option
             </button>
           </div>
 
           <div className="create-poll-footer">
-            <p>You can add between 2 and 6 options.</p>
+            <p>You can add between 2 and 5 options.</p>
 
             <button
               type="submit"
@@ -187,7 +187,6 @@ export default function CreatePoll({ token }) {
               {loading ? 'Creating Poll...' : 'Create Poll'}
             </button>
           </div>
-
         </form>
       </div>
     </div>

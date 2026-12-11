@@ -36,16 +36,16 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 			return
 		}
 
-		if utf8.RuneCountInString(poll.Question) > 200 {
+		if utf8.RuneCountInString(poll.Question) > 70 {
 			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "Question cannot exceed 200 characters",
+				"error": "Question cannot exceed 70 characters",
 			})
 			return
 		}
 
-		if len(poll.Options) < 2 || len(poll.Options) > 6 {
+		if len(poll.Options) < 2 || len(poll.Options) > 5 {
 			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "A poll must have between 2 and 6 options",
+				"error": "A poll must have between 2 and 5 options",
 			})
 			return
 		}
@@ -88,9 +88,9 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 				return
 			}
 
-			if utf8.RuneCountInString(poll.Options[i].Text) > 50 {
+			if utf8.RuneCountInString(poll.Options[i].Text) > 25 {
 				c.JSON(http.StatusBadRequest, gin.H{
-					"error": "Each option cannot exceed 50 characters",
+					"error": "Each option cannot exceed 25 characters",
 				})
 				return
 			}
