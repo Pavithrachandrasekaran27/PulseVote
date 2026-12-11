@@ -1,4 +1,3 @@
-
 package controllers
 
 import (
@@ -29,6 +28,7 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 
 		poll.Question = strings.TrimSpace(poll.Question)
 
+		// Validate question
 		if poll.Question == "" {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"error": "Poll question is required",
@@ -36,13 +36,14 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 			return
 		}
 
-		if utf8.RuneCountInString(poll.Question) > 70 {
+		if utf8.RuneCountInString(poll.Question) > 200 {
 			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "Question cannot exceed 70 characters",
+				"error": "Question cannot exceed 200 characters",
 			})
 			return
 		}
 
+		// Validate number of options
 		if len(poll.Options) < 2 || len(poll.Options) > 5 {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"error": "A poll must have between 2 and 5 options",
@@ -50,6 +51,7 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 			return
 		}
 
+		// Validate logged-in user
 		userID, ok := c.Get("userId")
 		if !ok {
 			c.JSON(http.StatusUnauthorized, gin.H{
@@ -66,6 +68,7 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 			return
 		}
 
+		// Validate options
 		seenOptionIDs := make(map[string]bool)
 
 		for i := range poll.Options {
@@ -98,6 +101,7 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 			poll.Options[i].Votes = 0
 		}
 
+		// Set poll details
 		poll.ID = bson.NewObjectID()
 		poll.CreatedAt = time.Now()
 		poll.CreatedBy = userIDString
@@ -105,6 +109,7 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 
 		ctx := c.Request.Context()
 
+		// Save poll to MongoDB
 		_, err := db.Collection("polls").InsertOne(ctx, poll)
 		if err != nil {
 			log.Printf("Poll creation failed: %v", err)
@@ -114,6 +119,7 @@ func CreatePoll(db *mongo.Database) gin.HandlerFunc {
 			return
 		}
 
+		// Notify connected clients through Redis
 		if config.RedisClient != nil {
 			if err := config.RedisClient.Publish(
 				ctx,

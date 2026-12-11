@@ -38,8 +38,8 @@ export default function CreatePoll({ token }) {
       return
     }
 
-    if (question.trim().length > 70) {
-      setMessage('Question must not exceed 70 characters')
+    if (question.trim().length > 200) {
+      setMessage('Question must not exceed 200 characters')
       return
     }
 
@@ -112,13 +112,13 @@ export default function CreatePoll({ token }) {
               type="text"
               placeholder="Enter your poll question"
               value={question}
-              maxLength={70}
+              maxLength={200}
               onChange={e => setQuestion(e.target.value)}
               required
             />
 
             <div className="character-count">
-              {question.length}/70 characters
+              {question.length}/200 characters
             </div>
           </div>
 
