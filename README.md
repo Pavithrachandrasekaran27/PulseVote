@@ -2,93 +2,64 @@
 
 ## Project Overview
 
-PulseVote is a real-time poll voting application developed using React, Go (Gin), MongoDB, Redis Pub/Sub, and WebSockets.
+PulseVote is a real-time poll voting application that allows users to create polls, share them with others, and collect votes. The application displays live voting results without requiring users to refresh the page.
 
-Users can create polls, share poll links, and vote. The application updates poll results automatically without requiring a page refresh.
+The project is developed using React.js for the frontend, Go with Gin for the backend, MongoDB for database storage, and Redis Pub/Sub with WebSockets for real-time updates.
 
 ## Live Application
 
-- **Frontend:** https://pulsevote-frontend.onrender.com
-- **Backend:** https://pulsevote-backend-djo7.onrender.com
-- **GitHub:** https://github.com/Pavithrachandrasekaran27/PulseVote
+- **Frontend:** [PulseVote Live Website](https://pulsevote-frontend.onrender.com)
+- **Backend:** [PulseVote Backend](https://pulsevote-backend-djo7.onrender.com)
+- **GitHub Repository:** [PulseVote Repository](https://github.com/Pavithrachandrasekaran27/PulseVote)
 
-## Main Requirements and Features
+## Features
 
-### 1. Real-Time Voting Results
-
-- Users can create polls and share public poll links.
-- Other users can open the shared poll link and participate in voting after login.
-- Redis Pub/Sub and WebSockets are used to communicate voting updates.
-- Poll results update automatically without refreshing the page.
-- Live results can be viewed in two browser windows.
-
-### 2. Duplicate Vote Prevention
-
-- Each registered user can vote only once per poll.
-- MongoDB uses a unique compound index on `poll_id` and `voter_id`.
-- Duplicate voting attempts are rejected by the backend.
-
-### 3. Poll Management
-
-- Only the poll creator can close their poll.
-- Only the poll creator can delete their poll.
-- The backend verifies poll ownership before allowing these operations.
-- Other users cannot close or delete polls created by someone else.
-
-### 4. Input Validation
-
-The backend validates poll details before saving them to MongoDB.
-
-| Validation | Limit |
-|---|---|
-| Question length | Maximum 70 characters |
-| Option text length | Maximum 25 characters |
-| Minimum options | 2 |
-| Maximum options | 5 |
-| Empty question | Not allowed |
-| Empty option | Not allowed |
+- User registration and login.
+- JWT-based authentication.
+- Create polls with questions and voting options.
+- Each poll supports a minimum of 2 and a maximum of 5 options.
+- Poll questions support up to 200 characters.
+- Each poll option supports up to 25 characters.
+- View available polls.
+- Share public poll links.
+- Vote through public poll links.
+- View live voting results without refreshing the page.
+- WebSocket-based real-time communication.
+- Redis Pub/Sub for broadcasting poll updates.
+- Duplicate voting prevention.
+- Poll creators can close or delete their own polls.
+- Backend input validation.
 
 ## Technology Stack
 
-**Frontend**
+### Frontend
 - React.js
-- JavaScript
 - Vite
-- React Router DOM
-- HTML and CSS
+- JavaScript
+- HTML
+- CSS
+- React Router
 
-**Backend**
+### Backend
 - Go (Golang)
 - Gin Framework
 - REST API
 - JWT Authentication
 - WebSockets
 
-**Database and Real-Time Communication**
+### Database and Real-Time Communication
 - MongoDB
+- Redis
 - Redis Pub/Sub
 
-**Deployment**
+### Deployment
+- GitHub
 - Render
-
-## How the Application Works
-
-1. A user registers and logs in.
-2. The user creates a poll with a question and options.
-3. The backend validates the poll details and stores the poll in MongoDB.
-4. The poll creator shares the public poll link.
-5. Another registered user opens the link and submits a vote.
-6. The backend prevents duplicate votes and updates the poll results.
-7. Redis Pub/Sub and WebSockets communicate the updates to connected clients.
-8. The results update automatically without a page refresh.
 
 ## Project Structure
 
 ```text
 PulseVote/
-│
-├── .gitignore
-├── README.md
 │
 ├── backend/
 │   ├── config/
@@ -98,9 +69,7 @@ PulseVote/
 │   ├── controllers/
 │   │   ├── auth_controller.go
 │   │   ├── get_poll_controller.go
-│   │   ├── password_reset_controller.go
 │   │   ├── poll_controller.go
-│   │   ├── poll_management_controller.go
 │   │   ├── vote_controller.go
 │   │   └── web_socket_controller.go
 │   │
@@ -114,76 +83,87 @@ PulseVote/
 │   ├── routes/
 │   │   └── routes.go
 │   │
-│   ├── gitignore
+│   ├── .env
+│   ├── .gitignore
 │   ├── go.mod
-│   ├── go.sum
 │   └── main.go
 │
-└── frontend/
-    ├── public/
-    │   ├── favicon.svg
-    │   └── icons.svg
-    │
-    ├── src/
-    │   ├── assets/
-    │   │   ├── hero.png
-    │   │   ├── react.svg
-    │   │   └── vite.svg
-    │   │
-    │   ├── pages/
-    │   │   ├── AvailablePolls.jsx
-    │   │   ├── CreatePoll.jsx
-    │   │   ├── Dashboard.jsx
-    │   │   ├── ForgotPassword.jsx
-    │   │   ├── Login.jsx
-    │   │   ├── PublicPoll.jsx
-    │   │   ├── Register.jsx
-    │   │   └── ResetPassword.jsx
-    │   │
-    │   ├── App.css
-    │   ├── App.jsx
-    │   ├── config.js
-    │   ├── index.css
-    │   └── main.jsx
-    │
-    ├── .gitignore
-    ├── README.md
-    ├── eslint.config.js
-    ├── index.html
-    ├── package-lock.json
-    ├── package.json
-    └── vite.config.js
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   ├── pages/
+│   │   ├── App.jsx
+│   │   ├── config.js
+│   │   └── main.jsx
+│   │
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
+│
+└── README.md
 ```
 
-## Installation and Setup
+## Input Validation
 
-### Backend Setup
+| Input | Validation |
+|---|---|
+| Poll Question | Required, maximum 200 characters |
+| Poll Options | Minimum 2 and maximum 5 options |
+| Option Text | Required, maximum 25 characters |
+| Option IDs | Must be present and unique |
 
-Open a terminal and run:
+## Application Workflow
+
+1. Users register or log in to the application.
+2. After login, users access the dashboard.
+3. Users create a poll by entering a question and voting options.
+4. Created polls are displayed in the Available Polls section.
+5. Users share the public poll link with others.
+6. Participants open the public link and submit their votes.
+7. The backend validates and stores voting information in MongoDB.
+8. Redis Pub/Sub broadcasts poll update notifications.
+9. WebSockets deliver updates to connected clients.
+10. Voting results update automatically without refreshing the page.
+
+## Real-Time Communication
+
+PulseVote uses WebSockets and Redis Pub/Sub to provide real-time voting updates.
+
+- MongoDB stores poll and voting information.
+- Redis Pub/Sub broadcasts poll update notifications.
+- WebSockets send updates to connected clients.
+- The frontend automatically updates displayed voting results.
+
+## Local Setup
+
+### Prerequisites
+
+- Node.js and npm
+- Go
+- MongoDB
+- Redis
+- Git
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Pavithrachandrasekaran27/PulseVote.git
+cd PulseVote
+```
+
+### 2. Run the Backend
 
 ```bash
 cd backend
 go mod download
+go run main.go
 ```
 
-Create a `.env` file inside the backend folder with the following variables:
+Configure the required MongoDB, Redis, and JWT environment variables before starting the backend.
 
-```env
-PORT=8080
-JWT_SECRET=your_secret_key
-MONGO_URI=your_mongodb_connection_string
-REDIS_URL=your_redis_connection_string
-```
+### 3. Run the Frontend
 
-Start the backend:
-
-```bash
-go run .
-```
-
-### Frontend Setup
-
-Open another terminal and run:
+Open another terminal:
 
 ```bash
 cd frontend
@@ -191,33 +171,40 @@ npm install
 npm run dev
 ```
 
-The frontend development server runs at:
+Open the local frontend URL shown in the terminal, usually:
 
-`http://localhost:5173`
-
-The backend runs at:
-
-`http://localhost:8080`
-
-For local development, configure the frontend API and WebSocket URLs in `src/config.js` to use the local backend.
-
-## Verification Commands
-
-Backend:
-
-```bash
-go test ./...
+```text
+http://localhost:5173
 ```
 
-Frontend:
+## Build and Verification
+
+### Frontend Build
 
 ```bash
+cd frontend
 npm run build
 ```
 
-## Author
+### Backend Compilation Check
 
-**Pavithra Chandrasekaran**
+```bash
+cd backend
+go test ./...
+```
 
-- **GitHub:** https://github.com/Pavithrachandrasekaran27
-- **LinkedIn:** https://www.linkedin.com/in/pavithra-chandrasekaran-9754672a7
+## Deployment
+
+The frontend and backend are deployed separately using Render.
+
+- Frontend: https://pulsevote-frontend.onrender.com
+- Backend: https://pulsevote-backend-djo7.onrender.com
+
+The frontend communicates with the deployed backend through API requests and WebSocket connections.
+
+## Conclusion
+
+PulseVote provides a real-time polling experience where users can create polls, share them, participate in voting, and view updated results instantly.
+
+The application demonstrates frontend development, backend API development, database integration, authentication, and real-time communication using React, Go, MongoDB, Redis, and WebSockets.
+
